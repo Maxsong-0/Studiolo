@@ -126,6 +126,12 @@ struct TerminalRulesTests {
         #expect(TerminalRules.button(nil, hasTabs: true, isShown: true)?.isEnabled == true)
     }
 
+    /// A press that finds no terminal can open says why, as the button's help would (review R3-F6).
+    @Test func aPressThatOpensNothingSaysWhy() {
+        #expect(TerminalRules.whyNone(.unavailable(TerminalRules.notHere)) == TerminalRules.notHere)
+        #expect(TerminalRules.whyNone(nil) == TerminalRules.noWorktreeNow)
+    }
+
     /// An exited shell's tab gets another only where the line works now (review R2-F1): not with nowhere to, and not in
     /// the worktree it worked in before.
     @Test func anExitedShellStartsAgainOnlyWhereTheLineWorks() {

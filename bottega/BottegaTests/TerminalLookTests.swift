@@ -106,9 +106,10 @@ struct TerminalLookTests {
         #expect(abs(0.49 * (1 - frost(true, 0.49)) - 0.25) < 1e-9)
         #expect(abs(1 - 0.5 * (1 - frost(false, 0.5)) - 0.86) < 1e-9)
         #expect(abs(1 - 0.37 * (1 - frost(false, 0.63)) - 0.86) < 1e-9)
-        // All the way to black behind white text, or white behind black: nothing more is needed.
-        #expect(frost(true, 0) == 0.40)
-        #expect(frost(false, 1) == 0.42)
+        // All the way to black behind white text, or white behind black: nothing more is needed. Nor of what is no
+        // lightness at all.
+        for lightness in [0, -0.1, -Double.infinity, .nan] { #expect(frost(true, lightness) == 0.40) }
+        for lightness in [1, 1.1, Double.infinity, .nan] { #expect(frost(false, lightness) == 0.42) }
     }
 
     /// The terminal goes with the window's text, not with the glass's tint (T-254): light glass that is nearly clear over

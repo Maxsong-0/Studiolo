@@ -36,9 +36,6 @@ extension WorkshopModel {
         drawer(of: line).flatMap { Self.place(of: $0) }
     }
 
-    /// The open line's.
-    var terminalPlace: Workplace? { page.line.flatMap { terminalPlace(of: $0) } }
-
     /// The open line's drawer, when it is up: where new tabs open, or why none can.
     var terminalDrawer: (line: String, place: Workplace?, why: String?)? {
         guard let open = openLineDrawer, terminals.isShown(open.line) else { return nil }
@@ -49,18 +46,14 @@ extension WorkshopModel {
     var canToggleTerminal: Bool { openLineDrawer != nil }
 
     func toggleTerminal() {
-        guard let open = openLineDrawer else { return }
+        guard let id = page.line else { return }
+        guard let open = openLineDrawer else { return sayWhyNoTerminal(in: id) }
         terminals.toggle(open.line, at: Self.place(of: open.drawer))
     }
 
-    /// Another tab in the open line's drawer.
-    func newTerminal() {
-        guard let id = page.line else { return }
-        newTerminal(in: id)
-    }
-
+    /// Another tab in the line's drawer.
     func newTerminal(in line: String) {
-        guard let place = terminalPlace(of: line) else { return }
+        guard let place = terminalPlace(of: line) else { return sayWhyNoTerminal(in: line) }
         terminals.open(line, at: place)
     }
 
@@ -70,8 +63,18 @@ extension WorkshopModel {
     }
 
     func restartTerminal(_ tab: LineTerminal) {
-        guard noRestart(of: tab) == nil else { return }
+        if let why = noRestart(of: tab) { return sayNoTerminal(why) }
         terminals.restart(tab)
+    }
+
+    func sayWhyNoTerminal(in line: String) {
+        sayNoTerminal(TerminalRules.whyNone(terminalAvailability(of: line)))
+    }
+
+    /// A button can be pressed that the window drew while it still did something: the worktree's folder went since, say,
+    /// and no event said so. Then it says why it does nothing.
+    private func sayNoTerminal(_ why: String) {
+        notice = Why(code: "terminal", text: why)
     }
 
     func closeTerminal(_ tab: LineTerminal) {

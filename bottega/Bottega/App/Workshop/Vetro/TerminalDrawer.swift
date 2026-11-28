@@ -109,7 +109,7 @@ struct TerminalDrawer: View {
             }
             Spacer(minLength: 0)
             tool("play", help: why ?? "Run a script from the line's worktree", label: "Scripts", isOn: showsScripts, isEnabled: place != nil) {
-                if place != nil { showsScripts.toggle() }
+                if place != nil { showsScripts.toggle() } else { model.sayWhyNoTerminal(in: line) }
             }
             tool("plus", help: why ?? "New terminal", label: "New terminal", isEnabled: place != nil) {
                 model.newTerminal(in: line)
@@ -129,14 +129,11 @@ struct TerminalDrawer: View {
                 .frame(width: 28, height: 28)
                 .vetroPicked(isOn, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .contentShape(.rect(cornerRadius: 8))
-                // Dimmed rather than disabled, as the header's own button: the help says why.
-                .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)
-        .help(help)
+        .dimmed(isEnabled ? nil : help, help: help)
         .accessibilityLabel(label)
-        .accessibilityHint(isEnabled ? "" : help)
     }
 
     // MARK: Body
@@ -160,13 +157,10 @@ struct TerminalDrawer: View {
     }
 
     private func restartButton(_ tab: LineTerminal) -> some View {
-        let noRestart = model.noRestart(of: tab)
-        return Button("Start a New Shell") { model.restartTerminal(tab) }
+        Button("Start a New Shell") { model.restartTerminal(tab) }
             .buttonStyle(.plain)
             .foregroundStyle(.pressable)
-            .opacity(noRestart == nil ? 1 : 0.4)
-            .help(noRestart ?? "Start a new shell in this tab")
-            .accessibilityHint(noRestart ?? "")
+            .dimmed(model.noRestart(of: tab), help: TerminalTab.restartHelp)
     }
 
     private func ended(_ tab: LineTerminal) -> String {
@@ -223,6 +217,8 @@ private struct TerminalTab: View {
 
     @State private var isHovering = false
 
+    static let restartHelp = "Start a new shell in this tab"
+
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: tab.script == nil ? "terminal" : "play").font(.system(size: 9.5, weight: .semibold))
@@ -233,10 +229,8 @@ private struct TerminalTab: View {
                     Image(systemName: "arrow.clockwise").font(.system(size: 8.5, weight: .bold))
                 }
                 .buttonStyle(.plain)
-                .opacity(noRestart == nil ? 1 : 0.4)
-                .help(noRestart ?? "Start a new shell in this tab")
+                .dimmed(noRestart, help: Self.restartHelp)
                 .accessibilityLabel(Text(verbatim: "Restart \(UntrustedText.line(tab.title, limit: 32))"))
-                .accessibilityHint(noRestart ?? "")
             }
             Button(action: close) {
                 Image(systemName: "xmark").font(.system(size: 8.5, weight: .bold))
@@ -259,6 +253,15 @@ private struct TerminalTab: View {
         .opacity(tab.hasEnded ? 0.6 : 1)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+extension View {
+    /// Dimmed while it does nothing, and the help says why. Rather than disabled: a disabled button shows no help.
+    func dimmed(_ why: String?, help: String) -> some View {
+        opacity(why == nil ? 1 : 0.4)
+            .help(why ?? help)
+            .accessibilityHint(why ?? "")
     }
 }
 

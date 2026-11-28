@@ -78,7 +78,11 @@ struct TerminalColors: Equatable, Sendable {
     static func frostOpacity(isDark: Bool, strength: Double, over lightness: Double) -> Double {
         let (least, most) = isDark ? (0.40, 0.55) : (0.42, 0.62)
         let asked = least + (most - least) * min(1, max(0, strength))
-        let needed = isDark ? 1 - lightestUnderWhite / lightness : 1 - (1 - darkestUnderBlack) / (1 - lightness)
+        // What is left of the backdrop through the frost, brought to the bound: lightness * (1 - opacity) = the lightest
+        // under white, and the same from white down under black. Nothing to bring down from 0, nor up from 1.
+        let needed = isDark
+            ? (lightness > 0 ? 1 - lightestUnderWhite / lightness : 0)
+            : (lightness < 1 ? 1 - (1 - darkestUnderBlack) / (1 - lightness) : 0)
         return max(asked, needed)
     }
 }

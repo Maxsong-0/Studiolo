@@ -52,6 +52,12 @@ enum TerminalRules {
         }
     }
 
+    /// Why no terminal opens, for a press that finds none can.
+    static func whyNone(_ availability: Availability?) -> String {
+        if case .unavailable(let why)? = availability { return why }
+        return noWorktreeNow
+    }
+
     /// The header's terminal button: there for a line with a worktree, or with terminals still running; pressed, it
     /// does something only when there is a drawer to put up. Its help says what, or why not.
     struct Button: Equatable, Sendable {

@@ -257,8 +257,8 @@ struct WorkshopPalette: View {
                     glyph: .symbol("apple.terminal"), key: "⌘J"
                 ) { model.toggleTerminal() })
             // Only where the line works now; its terminals still running elsewhere stay reachable by the row above.
-            if model.terminalPlace != nil {
-                rows.append(Row(id: "terminal:new", title: "New terminal", glyph: .symbol("plus.rectangle")) { model.newTerminal() })
+            if model.terminalPlace(of: id) != nil {
+                rows.append(Row(id: "terminal:new", title: "New terminal", glyph: .symbol("plus.rectangle")) { model.newTerminal(in: id) })
             }
         }
         if let turn = model.turnToStop, model.isLive {

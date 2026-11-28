@@ -123,7 +123,7 @@ struct ScriptsPanel: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             // An agent can put what matters lines below the first, out of the box: how long the command is stands next
-            // to it, the scroll bar stays, and Run waits until the end has been in view (security review, 2026-11-28).
+            // to it, the scroll bar stays, and Run waits until all of it has been in view (security review, 2026-11-28).
             ScrollView {
                 Text(verbatim: revealed.text)
                     .font(.system(size: 11.5, design: .monospaced))
@@ -145,7 +145,7 @@ struct ScriptsPanel: View {
             }
             .background(look.surface, in: .rect(cornerRadius: 8, style: .continuous))
             .vetroEdge(in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            Text(verbatim: WorktreeScripts.size(of: script.command) + (review.canRun(script.command) ? "" : " · scroll to its end to run it"))
+            Text(verbatim: WorktreeScripts.size(of: script.command) + (review.canRun(script.command) ? "" : " · scroll through all of it to run it"))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             if revealed.hidden > 0 {

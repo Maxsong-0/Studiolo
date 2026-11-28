@@ -209,14 +209,11 @@ private struct TerminalButton: View {
                 .frame(width: 28, height: 28)
                 .vetroPicked(isShown && button.isEnabled, in: Circle())
                 .contentShape(.circle)
-                // Dimmed rather than disabled: a disabled button shows no help, and the help says why.
-                .opacity(button.isEnabled ? 1 : 0.4)
         }
         .buttonStyle(.plain)
-        .help(button.help)
+        .dimmed(button.isEnabled ? nil : button.help, help: button.help)
         // Read out as what it is when it does nothing, not as a button that would (review F6).
         .accessibilityLabel(button.isEnabled ? (isShown ? "Hide terminal" : "Show terminal") : "Terminal unavailable")
-        .accessibilityHint(button.isEnabled ? "" : button.help)
     }
 }
 
