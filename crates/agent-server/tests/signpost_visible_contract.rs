@@ -18,7 +18,9 @@ use tempfile::TempDir;
 /// 客户端的上限，照官方文档和 2026-11-28 对 2.1.332 的实测写死，不引产品常量：产品常量改错了这里要红。
 const CLIENT_LIMIT_UTF16: usize = 4096;
 /// 生产新鲜度机器行的长度和形状（`replica::Freshness::describe`），托管模式自带一个换行。
-const FRESHNESS: &str = "副本状态 ready；stale=false；generation=01JT3STUDIOLO0000000000002；source_digest=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa；source_observed_at_ms=1795894200000；received_at_ms=1795894203000；age_secs=42；max_age_secs=300\n";
+const FRESHNESS: &str = "副本状态 ready；stale=false；generation=0123456789abcdef0123456789abcdef；source_digest=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa；source_observed_at_ms=1795894200000；received_at_ms=1795894203000；age_secs=242；max_age_secs=300\n";
+/// 同步失败时最长的一种：机器行带错误，下面另有一句给人看的提示。
+const SYNC_FAILED: &str = "副本状态 sync_failed；stale=true；generation=0123456789abcdef0123456789abcdef；source_digest=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa；source_observed_at_ms=1795894200000；received_at_ms=1795894203000；age_secs=2592000；max_age_secs=300；last_error=validation_failed（读取最后验证副本）\n⚠ 最近一次同步失败，下面是最后一次校验通过的资料：停在 2026-10-29 19:30 UTC（30 天前）；涉及进度的结论先向用户核实。\n";
 const UNIT: &str = include_str!("../../../deploy/agent/studiolo-agent-system.service.in");
 /// 第 5 节最后一条准则：它在线内，前面的都在。
 const LAST_PRINCIPLE: &str = "只管本会话所在的项目";
@@ -47,7 +49,12 @@ fn production() -> Vec<String> {
         .collect()
 }
 
-/// 白名单再多几个没有总览的目录（同 `项目/HR系统-Docs`）：只撑长第 3 节，不撑项目清单。
+/// 可读但没有总览、不进项目清单的目录：真实的这一个，加上用例自己加的。
+fn lacks_overview(path: &str) -> bool {
+    path == "项目/HR系统-Docs" || path.contains("没有总览")
+}
+
+/// 白名单再多几个没有总览的目录：只撑长第 3 节，不撑项目清单。
 fn with_bare_directories(extra: usize) -> Vec<String> {
     let mut allow = production();
     allow.extend((0..extra).map(|index| format!("项目/没有总览的目录{index:02}-Docs")));
@@ -72,11 +79,15 @@ fn tasks(task: &str) -> String {
     )
 }
 
-/// 没有子项时的黑板行（`server/board.rs`），服务端就这样插进路牌。
+/// 没有子项时的黑板行，服务端就这样插进路牌；和 `server/board.rs` 的用例钉的是同一句。
 const BOARD: &str = "黑板实时状态：本实例持有 0 项。我派出的子项：0 项\n";
 
-/// 按给定白名单、待办文字和容量提醒派生一份策略平面已接入的路牌，带黑板行。
+/// 按给定白名单、待办文字和容量提醒派生一份策略平面已接入的路牌，带黑板行；副本是新鲜的。
 fn derive(allow: &[String], task: &str, capacity: Option<&str>) -> Signpost {
+    derive_with(allow, task, capacity, FRESHNESS)
+}
+
+fn derive_with(allow: &[String], task: &str, capacity: Option<&str>, freshness: &str) -> Signpost {
     let temp = TempDir::new_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
     for path in allow {
         let base = temp.path().join(path);
@@ -84,7 +95,7 @@ fn derive(allow: &[String], task: &str, capacity: Option<&str>) -> Signpost {
             write(&base.join("通用工作规则.md"), "# 规则\n");
             continue;
         }
-        if path.contains("没有总览") {
+        if lacks_overview(path) {
             write(&base.join("说明.md"), "# 说明\n");
             continue;
         }
@@ -138,20 +149,20 @@ fn derive(allow: &[String], task: &str, capacity: Option<&str>) -> Signpost {
         skills: vec!["vercel-react-best-practices".into(); 9],
     };
     let rules = ["CLAUDE.md".to_owned(), "通用工作规则.md".to_owned()];
-    let mut signpost = signpost::derive(&SignpostInput {
+    let signpost = signpost::derive(&SignpostInput {
         snapshot: &snapshot,
         allow: &prefixes,
         principal: &principal,
         generation: 123,
         generated_at: "2026-11-28T19:30:00.000000000Z",
-        freshness: Some(FRESHNESS),
+        freshness: Some(freshness),
         capacity,
         tools: TOOLS,
         policy: Some(&policy),
         rules_whitelist: Some(&rules),
     })
-    .unwrap();
-    signpost.insert_board(BOARD);
+    .unwrap()
+    .with_board(BOARD);
     assert_eq!(signpost.tokens, count_tokens(&signpost.text));
     signpost
 }
@@ -301,6 +312,22 @@ fn surrogate_pairs_count_twice_like_the_client_counts_them() {
     let signpost = derive(&with_bare_directories(20), &task, None);
     assert_front_is_visible(&signpost.text);
     assert!(signpost.trim_level > 0, "夹具没有触发可见段裁剪");
+    assert!(
+        signpost.text.contains(" · 重点："),
+        "为可见段裁剪时动了项目清单：\n{}",
+        signpost.text
+    );
+}
+
+#[test]
+fn a_failed_sync_keeps_the_front_visible() {
+    // 新鲜度计入可见段：出错时它长出一截，线内照样放得下，项目清单不受影响。
+    for task in [SHORT_TASK.to_owned(), long_task()] {
+        let text = derive_with(&with_bare_directories(20), &task, None, SYNC_FAILED).text;
+        assert_front_is_visible(&text);
+        assert!(visible(&text).contains(SYNC_FAILED), "{text}");
+        assert!(text.contains(" · 重点："), "{text}");
+    }
 }
 
 #[test]
@@ -314,6 +341,10 @@ fn the_capacity_notice_stays_visible_even_when_all_four_limits_are_near() {
         assert!(
             visible(&text).contains(&format!("## 2 项目状态\n{CAPACITY}\n")),
             "容量提醒被截：\n{text}"
+        );
+        assert!(
+            text.contains(" · 重点："),
+            "为可见段裁剪时动了项目清单：\n{text}"
         );
     }
 }

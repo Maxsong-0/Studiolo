@@ -34,10 +34,11 @@ CREATE UNIQUE INDEX revocation_active ON policy_revocation(level,target) WHERE r
 
 def signpost(instance):
     return ("# Studiolo 路牌（代次 1，2026-09-20）\n## 1 我是谁\n"
-            f"类型 claude · 实例 {instance} · 注册 2026-09-20\n## 2 项目状态\n{PRIVATE}\n"
+            f"类型 claude · 实例 {instance} · 注册 2026-09-20\n"
+            "## 5 硬约束\n无\n## 6 继续拉\npolicy_read\n"
             "## 3 能力\n读：项目/Studiolo（能力集 v1 ∩ 部署上限）；写：黑板 无（M5）、正文 "
             f"仅 patch（M5 起）；策略：可提 desired（永不自动生效）；策略版本 {HASH}\n"
-            "## 4 待我做的事\n无\n## 5 硬约束\n无\n## 6 继续拉的入口\npolicy_read\n")
+            f"## 4 待我做的事\n无\n## 2 项目状态\n{PRIVATE}\n")
 
 
 class FakeClient:

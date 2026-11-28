@@ -105,7 +105,7 @@ impl AgentSession {
         grant: &super::grant::Grant,
     ) -> Result<String, McpError> {
         let Some(client) = &self.state.board else {
-            return Ok("黑板实时状态：未接入，A2A 协作暂停。\n".into());
+            return Ok(NOT_CONNECTED.into());
         };
         let projects = grant
             .allowed
@@ -175,40 +175,84 @@ impl AgentSession {
                         .is_some_and(|until| until > jiff::Timestamp::now().as_millisecond())
             })
             .count();
-        let mut line = format!("黑板实时状态：本实例持有 {active} 项。我派出的子项：");
-        for item in &mine {
-            let name = item
-                .pointer("/task/spec/title")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or("工作项")
-                .chars()
-                .take(40)
-                .collect::<String>();
-            let status = item
-                .pointer("/task/status")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or("未知");
-            let files = item
-                .pointer("/board/receipt/artifacts")
-                .and_then(serde_json::Value::as_array)
-                .map_or(0, Vec::len);
-            let elapsed = item
-                .pointer("/board/receipt/elapsed_ms")
-                .and_then(serde_json::Value::as_u64)
-                .map(|ms| format!("{}秒", ms / 1000))
-                .unwrap_or_else(|| "未回执".into());
-            line.push_str(&format!("{name}/{status}/{files}文件/{elapsed}；"));
+        Ok(board_line(active, &mine))
+    }
+}
+
+/// 没接黑板时的整行。
+const NOT_CONNECTED: &str = "黑板实时状态：未接入，A2A 协作暂停。\n";
+
+/// 拼黑板行（自带结尾换行）：逐个列我派出的子项，列出来太长就只报件数。
+fn board_line(active: usize, mine: &[&serde_json::Value]) -> String {
+    let mut line = format!("黑板实时状态：本实例持有 {active} 项。我派出的子项：");
+    for item in mine {
+        let name = item
+            .pointer("/task/spec/title")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("工作项")
+            .chars()
+            .take(40)
+            .collect::<String>();
+        let status = item
+            .pointer("/task/status")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("未知");
+        let files = item
+            .pointer("/board/receipt/artifacts")
+            .and_then(serde_json::Value::as_array)
+            .map_or(0, Vec::len);
+        let elapsed = item
+            .pointer("/board/receipt/elapsed_ms")
+            .and_then(serde_json::Value::as_u64)
+            .map(|ms| format!("{}秒", ms / 1000))
+            .unwrap_or_else(|| "未回执".into());
+        line.push_str(&format!("{name}/{status}/{files}文件/{elapsed}；"));
+    }
+    if mine.is_empty() {
+        line.push_str("0 项");
+    }
+    if studiolo_supply::count_tokens(&line) > 200 {
+        line = format!(
+            "黑板实时状态：本实例持有 {active} 项；我派出的子项 {} 项，详情用 board list。",
+            mine.len()
+        );
+    }
+    line.push('\n');
+    line
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{NOT_CONNECTED, board_line};
+    use studiolo_supply::{signpost::BOARD_LINE_RESERVE_UTF16, utf16_len};
+
+    /// 会被客户端截的只有握手时的 `instructions`，那时实例刚铸造：没接黑板，或者名下 0 项。
+    /// 这两种行改长到超过路牌给它留的余量，第 2 节开头就会被推出可见段（vault BUG-061）。
+    #[test]
+    fn handshake_lines_fit_the_room_the_signpost_reserves() {
+        let fresh = board_line(0, &[]);
+        // 和 `tests/signpost_visible_contract.rs` 的 BOARD 是同一句，改这里要同步改那里。
+        assert_eq!(fresh, "黑板实时状态：本实例持有 0 项。我派出的子项：0 项\n");
+        for line in [fresh.as_str(), NOT_CONNECTED] {
+            assert!(line.ends_with('\n'), "{line:?}");
+            assert!(utf16_len(line) <= BOARD_LINE_RESERVE_UTF16, "{line:?}");
         }
-        if mine.is_empty() {
-            line.push_str("0 项");
-        }
-        if studiolo_supply::count_tokens(&line) > 200 {
-            line = format!(
-                "黑板实时状态：本实例持有 {active} 项；我派出的子项 {} 项，详情用 board list。",
-                mine.len()
-            );
-        }
-        line.push('\n');
-        Ok(line)
+    }
+
+    /// 列子项的行只出现在 `handshake` 工具的结果里：少就逐个列，太长只报件数。
+    #[test]
+    fn child_items_are_listed_until_the_line_gets_too_long() {
+        let item = serde_json::json!({
+            "task": {"spec": {"title": "修同步"}, "status": "active"},
+            "board": {"receipt": {"artifacts": ["a", "b"], "elapsed_ms": 5000}},
+        });
+        assert_eq!(
+            board_line(1, &[&item]),
+            "黑板实时状态：本实例持有 1 项。我派出的子项：修同步/active/2文件/5秒；\n"
+        );
+        assert_eq!(
+            board_line(1, &[&item; 40]),
+            "黑板实时状态：本实例持有 1 项；我派出的子项 40 项，详情用 board list。\n"
+        );
     }
 }
