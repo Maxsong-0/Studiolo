@@ -35,14 +35,14 @@ struct PanelAboveTests {
         let at = drawn(window: 600, content: 30)
         // The drawer starts at 400; as tall as what it holds: 20, 30 and 20.
         #expect(at.foot == 394)
-        #expect(at.head == 394 - 70)
+        #expect(at.head == 324)
         #expect(at.trailing == 392)
     }
 
     @Test func longContentIsHeldToItsMost() {
         let at = drawn(window: 600, content: 900)
         #expect(at.foot == 394)
-        #expect(at.head == 394 - 200)
+        #expect(at.head == 194)
     }
 
     /// Room for 120: the scrolled part gives way, not the head or the foot.
@@ -56,7 +56,7 @@ struct PanelAboveTests {
     @Test func noRoomKeepsTheFoot() {
         let at = drawn(window: 260, content: 900)
         #expect(at.foot == 54)
-        #expect(at.head == 54 - 84)
+        #expect(at.head == CGFloat(-30))
     }
 
     @Test func hugs() {
