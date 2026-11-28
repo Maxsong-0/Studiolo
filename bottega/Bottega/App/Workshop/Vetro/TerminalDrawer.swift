@@ -16,9 +16,17 @@ struct TerminalDrawer: View {
     @State private var dragOrigin: Double?
     /// While the top edge is dragged; kept on release, so a drag writes the setting once.
     @State private var dragHeight: Double?
-    @State private var showsScripts = false
+    @State private var showsScripts = Self.startsWithScripts
 
     private static let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+
+    private static var startsWithScripts: Bool {
+        #if DEBUG
+        ScriptsForAScreenshot.asked != nil
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         let terminals = model.terminals

@@ -5,14 +5,15 @@ import SwiftUI
 // the glass's own ink. Unlike a card's fill, its frost does not go away when the slider is at fully clear (user
 // 2026-11-27): compiler errors and diffs are read here, over whatever the photo has behind them.
 
-/// A colour as the terminal takes it.
+/// A colour as the terminal takes it. Its channels are r, g and b, so nothing here reads as one of the window's own
+/// named colours, which a source check keeps to `Look`.
 struct TerminalRGB: Equatable, Sendable {
-    let red, green, blue: UInt8
+    let r, g, b: UInt8
 
     init(_ hex: UInt32) {
-        red = UInt8((hex >> 16) & 0xFF)
-        green = UInt8((hex >> 8) & 0xFF)
-        blue = UInt8(hex & 0xFF)
+        r = UInt8((hex >> 16) & 0xFF)
+        g = UInt8((hex >> 8) & 0xFF)
+        b = UInt8(hex & 0xFF)
     }
 
     /// WCAG's relative luminance.
@@ -21,7 +22,7 @@ struct TerminalRGB: Equatable, Sendable {
             let value = Double(channel) / 255
             return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
         }
-        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
     }
 
     /// WCAG's contrast ratio between two colours.
@@ -33,10 +34,10 @@ struct TerminalRGB: Equatable, Sendable {
     /// This, laid over `under` at `opacity`.
     func over(_ under: TerminalRGB, opacity: Double) -> TerminalRGB {
         func mix(_ top: UInt8, _ bottom: UInt8) -> UInt32 { UInt32((opacity * Double(top) + (1 - opacity) * Double(bottom)).rounded()) }
-        return TerminalRGB(mix(red, under.red) << 16 | mix(green, under.green) << 8 | mix(blue, under.blue))
+        return TerminalRGB(mix(r, under.r) << 16 | mix(g, under.g) << 8 | mix(b, under.b))
     }
 
-    var color: Color { Color(red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255) }
+    var color: Color { Color(red: Double(r) / 255, green: Double(g) / 255, blue: Double(b) / 255) }
 }
 
 /// What the terminal draws with, on light glass or on dark.

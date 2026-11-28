@@ -19,6 +19,10 @@ struct ScriptsPanel: View {
     @State private var asking: WorktreeScript?
     @State private var problem: String?
     @State private var hovered: String?
+    /// How tall the command is, and how tall its box: Run waits until all of it has been in view.
+    @State private var commandHeight = 0.0
+    @State private var boxHeight = 0.0
+    @State private var hasSeenTheEnd = false
 
     private static let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
 
@@ -36,7 +40,15 @@ struct ScriptsPanel: View {
         // A click on it stays on it.
         .contentShape(.rect)
         .onTapGesture {}
-        .onAppear { reading = WorktreeScripts.read(in: place.worktree) }
+        .onAppear {
+            reading = WorktreeScripts.read(in: place.worktree)
+            #if DEBUG
+            if let name = ScriptsForAScreenshot.asked, case .listed(_, let scripts)? = reading {
+                asking = scripts.first { $0.name == name }
+            }
+            #endif
+        }
+        .onChange(of: asking) { hasSeenTheEnd = false }
     }
 
     // MARK: The list
@@ -106,17 +118,30 @@ struct ScriptsPanel: View {
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            // An agent can put what matters lines below the first, out of the box: how long the command is stands next
+            // to it, the scroll bar stays, and Run waits until the end has been in view (security review, 2026-11-28).
             ScrollView {
                 Text(verbatim: revealed.text)
                     .font(.system(size: 11.5, design: .monospaced))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(8)
+                    .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { commandHeight = $0 }
             }
+            .scrollIndicators(.visible)
             .frame(maxHeight: 160)
             .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { boxHeight = $0 }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.containerSize.height >= geometry.contentSize.height - 1
+            } action: { _, isAtTheEnd in
+                if isAtTheEnd { hasSeenTheEnd = true }
+            }
             .background(look.surface, in: .rect(cornerRadius: 8))
             .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(look.line) }
+            Text(verbatim: WorktreeScripts.size(of: script.command) + (isAllSeen ? "" : " · scroll to its end to run it"))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
             if revealed.hidden > 0 {
                 Text(verbatim: Self.hidden(revealed.hidden))
                     .font(.system(size: 11))
@@ -133,9 +158,13 @@ struct ScriptsPanel: View {
                 // No Return for it: Return typed into the terminal below must stay the terminal's.
                 Button("Run") { run(script) }
                     .buttonStyle(.glassProminent)
+                    .disabled(!isAllSeen)
             }
         }
     }
+
+    /// It fits in its box, or the box has been scrolled to its end.
+    private var isAllSeen: Bool { hasSeenTheEnd || (commandHeight > 0 && commandHeight <= boxHeight + 0.5) }
 
     static func hidden(_ count: Int) -> String {
         count == 1
@@ -199,3 +228,11 @@ struct ScriptsPanel: View {
         }
     }
 }
+
+#if DEBUG
+/// `BOTTEGA_SCRIPTS=<name>`: the drawer's scripts panel is up, asking about that script, for a screenshot. Nothing runs:
+/// Run still takes a press.
+enum ScriptsForAScreenshot {
+    static let asked = ProcessInfo.processInfo.environment["BOTTEGA_SCRIPTS"]
+}
+#endif

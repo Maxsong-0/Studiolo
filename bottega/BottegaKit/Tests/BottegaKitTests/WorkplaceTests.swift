@@ -56,9 +56,18 @@ struct WorkplaceTests {
     }
 
     @Test func aCardFromBeforeLMASToldItsGitFolderGetsNoTerminal() throws {
-        let state = try Fixtures.state()
-        // card-1 started before LMAS said where the worktree's git folder is: git cannot be pinned there.
-        #expect(state.workplace(of: try line("msg-2", in: state)) == .noGitFolder(worktree: "/Users/max/wt/card-1"))
+        // A card started before LMAS said where the worktree's git folder is: git cannot be pinned there. (The
+        // recording's card-1 is one too, but its task letter sits in the dispatcher's line, so it has no line of its own.)
+        let started = Event.cardStarted(
+            .init(
+                card: "card-old", worker: "coder-old", worktree: "/wt/card-old", branch: "lmas/card-old", base: "b",
+                gitDir: nil, freshStart: nil, task: "t-old", atMs: 1))
+        let state = try state(
+            [started, letter("t-old", from: "dispatcher", to: "coder-old")],
+            [letter("m-30", from: Session.coordinator, to: "coder-old")])
+        // By the card's task line, and by a letter to the card's agent.
+        #expect(state.workplace(of: try line("t-old", in: state)) == .noGitFolder(worktree: "/wt/card-old"))
+        #expect(state.workplace(of: try line("m-30", in: state)) == .noGitFolder(worktree: "/wt/card-old"))
     }
 
     @Test func theDispatchersLineHasNoWorktree() throws {

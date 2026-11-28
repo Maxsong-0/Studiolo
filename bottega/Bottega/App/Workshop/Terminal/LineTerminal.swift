@@ -106,15 +106,16 @@ final class LineTerminal: Identifiable {
         let ink = colors.foreground.nsColor
         view.nativeBackgroundColor = colors.frost.nsColor.withAlphaComponent(0)
         view.nativeForegroundColor = ink
-        view.selectedTextBackgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.32)
+        // The ink itself, thin: a highlight that reads on light glass and dark alike, and keeps to the glass's colours.
+        view.selectedTextBackgroundColor = ink.withAlphaComponent(0.2)
         view.selectedTextForegroundColor = ink
-        view.installColors(colors.ansi.map { SwiftTerm.Color(red8: UInt16($0.red), green8: UInt16($0.green), blue8: UInt16($0.blue)) })
+        view.installColors(colors.ansi.map { SwiftTerm.Color(red8: UInt16($0.r), green8: UInt16($0.g), blue8: UInt16($0.b)) })
     }
 }
 
 extension TerminalRGB {
     var nsColor: NSColor {
-        NSColor(srgbRed: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1)
+        NSColor(srgbRed: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: 1)
     }
 }
 

@@ -27,6 +27,17 @@ struct ProjectScriptsTests {
             ])
     }
 
+    /// Said next to the command, which can run on below what its box shows.
+    @Test func aCommandSaysHowLongItIs() {
+        #expect(WorktreeScripts.size(of: "npm test") == "1 line, 8 characters")
+        #expect(WorktreeScripts.size(of: "x") == "1 line, 1 character")
+        #expect(WorktreeScripts.size(of: "a\n\n\n\nrm -rf x") == "5 lines, 13 characters")
+        // A carriage return is written out, not a break; with its line feed it is one character.
+        #expect(WorktreeScripts.size(of: "a\r\nb") == "2 lines, 3 characters")
+        #expect(WorktreeScripts.size(of: "a\rb") == "1 line, 3 characters")
+        #expect(WorktreeScripts.size(of: "") == "1 line, 0 characters")
+    }
+
     @Test func aFileWithNoScriptsListsNone() {
         #expect(WorktreeScripts.parse(Data(#"{"name": "x"}"#.utf8)) == [])
         #expect(WorktreeScripts.parse(Data(#"{"scripts": []}"#.utf8)) == [])

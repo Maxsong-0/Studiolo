@@ -106,6 +106,6 @@ struct TerminalLookTests {
         #expect(TerminalRGB(0x000000).over(TerminalRGB(0xDCDCDC), opacity: 1) == TerminalRGB(0x000000))
         #expect(TerminalRGB(0x000000).over(TerminalRGB(0xDCDCDC), opacity: 0) == TerminalRGB(0xDCDCDC))
         let colour = TerminalRGB(0xA31515)
-        #expect(colour.red == 0xA3 && colour.green == 0x15 && colour.blue == 0x15)
+        #expect(colour.r == 0xA3 && colour.g == 0x15 && colour.b == 0x15)
     }
 }

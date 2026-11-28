@@ -51,6 +51,14 @@ enum WorktreeScripts {
         }
     }
 
+    /// How much there is of a command, said next to it: lines of it can sit out of view below the first. Only a line
+    /// feed starts a line where the command is shown (`UntrustedText.revealing` writes out the other breaks).
+    static func size(of command: String) -> String {
+        let lines = command.unicodeScalars.filter { $0 == "\n" }.count + 1
+        let characters = command.count
+        return "\(lines) \(lines == 1 ? "line" : "lines"), \(characters) \(characters == 1 ? "character" : "characters")"
+    }
+
     /// The first of the two files that is there. One that is there but cannot be read is said to be so; the other is
     /// not looked at then, or a link or a broken file could swap in a list of the agent's choosing.
     static func read(in worktree: String) -> Reading {
