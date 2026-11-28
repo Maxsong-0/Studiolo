@@ -66,12 +66,20 @@ struct TerminalColors: Equatable, Sendable {
         ] as [UInt32]).map { TerminalRGB($0) },
         frost: TerminalRGB(0x000000))
 
-    /// How thick the frost is: as thick as a card's fill at the slider's 82 % and below (`Look.strength` 1), and no
-    /// thinner than its least when the glass is fully clear. Glass against the photo (light glass on a dark photo,
-    /// dark glass on a light one) has the photo's own tone to cover, so it takes a good deal more.
-    static func frostOpacity(isDark: Bool, strength: Double, isAgainstThePhoto: Bool) -> Double {
-        let (least, most) = isAgainstThePhoto ? (0.83, 0.9) : isDark ? (0.40, 0.55) : (0.42, 0.62)
-        return least + (most - least) * min(1, max(0, strength))
+    /// The lightest what is under white text may be, and the darkest under black, 0 to 1: where the colours above still
+    /// read (7:1 for plain text, 4.5:1 for the colours; `TerminalLookTests`).
+    static let lightestUnderWhite = 0.25
+    static let darkestUnderBlack = 0.86
+
+    /// How thick the frost is: as thick as a card's fill at the slider's 82 % and below (`Look.strength` 1), no thinner
+    /// than its least when the glass is fully clear, and as much thicker as the text needs over what is behind it
+    /// (`Look.backdropLightness`, measured off the window). That is always on the text's own side of the middle, so it
+    /// never takes so much as to be a box (ADR-047, 24).
+    static func frostOpacity(isDark: Bool, strength: Double, over lightness: Double) -> Double {
+        let (least, most) = isDark ? (0.40, 0.55) : (0.42, 0.62)
+        let asked = least + (most - least) * min(1, max(0, strength))
+        let needed = isDark ? 1 - lightestUnderWhite / lightness : 1 - (1 - darkestUnderBlack) / (1 - lightness)
+        return max(asked, needed)
     }
 }
 
@@ -79,8 +87,8 @@ extension Look {
     var terminalColors: TerminalColors { isDark ? .dark : .light }
 
     /// The drawer's fill, under the tabs and the terminal's text.
-    var terminalFrost: Color {
-        let opacity = TerminalColors.frostOpacity(isDark: isDark, strength: strength, isAgainstThePhoto: isAgainstThePhoto)
-        return terminalColors.frost.color.opacity(opacity)
+    var terminalFrost: Color { terminalColors.frost.color.opacity(terminalFrostOpacity) }
+    var terminalFrostOpacity: Double {
+        TerminalColors.frostOpacity(isDark: isDark, strength: strength, over: backdropLightness)
     }
 }

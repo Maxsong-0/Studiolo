@@ -198,7 +198,6 @@ private struct PageHeader: View {
 /// its terminal cannot open and none still runs (`TerminalRules.button`).
 private struct TerminalButton: View {
     @Environment(WorkshopModel.self) private var model
-    @Environment(Look.self) private var look
     let line: String
     let button: TerminalRules.Button
 
@@ -208,7 +207,7 @@ private struct TerminalButton: View {
             Image(systemName: "apple.terminal")
                 .font(.system(size: 13))
                 .frame(width: 28, height: 28)
-                .background(isShown && button.isEnabled ? look.selection : .clear, in: .circle)
+                .vetroPicked(isShown && button.isEnabled, in: Circle())
                 .contentShape(.circle)
                 // Dimmed rather than disabled: a disabled button shows no help, and the help says why.
                 .opacity(button.isEnabled ? 1 : 0.4)

@@ -127,7 +127,7 @@ struct TerminalDrawer: View {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
                 .frame(width: 28, height: 28)
-                .background(isOn ? look.selection : .clear, in: .rect(cornerRadius: 8))
+                .vetroPicked(isOn, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .contentShape(.rect(cornerRadius: 8))
                 // Dimmed rather than disabled, as the header's own button: the help says why.
                 .opacity(isEnabled ? 1 : 0.4)
@@ -163,7 +163,7 @@ struct TerminalDrawer: View {
         let noRestart = model.noRestart(of: tab)
         return Button("Start a New Shell") { model.restartTerminal(tab) }
             .buttonStyle(.plain)
-            .foregroundStyle(.tint)
+            .foregroundStyle(.pressable)
             .opacity(noRestart == nil ? 1 : 0.4)
             .help(noRestart ?? "Start a new shell in this tab")
             .accessibilityHint(noRestart ?? "")
@@ -213,7 +213,6 @@ struct TerminalDrawer: View {
 /// A shell's tab. Plain, not AppKit's own control: nothing on it is signed, but it keeps to how the window's other
 /// small controls are drawn.
 private struct TerminalTab: View {
-    @Environment(Look.self) private var look
     let tab: LineTerminal
     let isSelected: Bool
     /// Why its exited shell gets no other in its place; nil, it does.
@@ -253,7 +252,7 @@ private struct TerminalTab: View {
         .padding(.horizontal, 9)
         .frame(height: 24)
         .foregroundStyle(isSelected ? .primary : .secondary)
-        .background(isSelected ? look.selection : .clear, in: .capsule)
+        .vetroPicked(isSelected, in: Capsule())
         .contentShape(.capsule)
         .onTapGesture(perform: select)
         .onHover { isHovering = $0 }
