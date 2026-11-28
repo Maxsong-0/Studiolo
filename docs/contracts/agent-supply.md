@@ -83,13 +83,19 @@
 ## 3. 冷启动路牌（二元验收）
 
 - 交付点：`InitializeResult.instructions` 就是路牌；tool `handshake` 可重取同一内容。
+- **可见段**（T-263，vault BUG-061）：Claude Code 只把 `instructions` 的前 4096 个 UTF-16 单元交给模型（汉字 1、emoji 2），
+  其余换成「… [truncated]」；`handshake` 的结果不受这个上限管。所以节号不变，排列改成 **1、5、6、3、4、2**，第 2 节的项目清单放最后；
+  第 1 节末尾一行写明排法和「末尾出现 [truncated] 就调 handshake 取全文」。可见段＝抬头到第 2 节说明行（含容量提醒），
+  派生时按 `CLIENT_VISIBLE_UTF16` 裁：放不下就从当前等级起只把第 5、6、4 节往深裁，不动项目清单；最深一级仍放不下照发、不失败，
+  硬约束和续读入口排在最前，仍整节在线内。黑板行在第 4 节标题下一行。
 - 六项全部**机器派生**（A1），不读任何人写的「路牌文件」：
   1. 我是谁：类型、实例 id、注册时间；
   2. 白名单内每个项目：`00-总览/INDEX.md` 首表的「当前版本 / 状态 / 最近日志 / 未关闭 BUG」＋「当前重点」首条（截断 200 字）；骨架缺失的字段显示「不可用」；副本用到任一条协议上限的 80% 起，本节第一行是容量提醒（见 §6），机器解析不要把本节首行当成项目数；
   3. 能力摘要：只读；白名单清单；写与审批：无（M3）；
   4. 待我做的事：`04-协调/TASKS.md`「① 进行中」各行（ID / 任务截断 80 字 / 状态）＋「待认领」段落标题；按项目轮流取（第 1 轮每个项目取第 1 条，第 2 轮取第 2 条……），收尾行写明全部项目合计与实际列出的条数；裁剪等级 0～1 时第 2 项的项目行另带该项目的「进行中 n／待认领 m」（T-193）；
   5. 硬约束：白名单内 `通用工作规则.md`（母本）的 `## 准则…` 标题（母本缺失时退回项目 `CLAUDE.md` 快照「准则」节的编号加粗条目）＋ 两处文件里含「一律叠加 / 必叠」的硬绑定句；
-  6. 继续拉：tool 清单 ＋ 入口文件（INDEX、TASKS、最新日志、规则母本）的路径与 revision。
+  6. 继续拉：tool 清单 ＋ 入口文件（INDEX、TASKS、最新日志、规则母本）的路径与 revision；可读项目不止一个时另有「入口规律」一行，
+     各项目的 `CLAUDE.md` 由它说明、不再逐条列（只有一个可读项目时没有这行，`CLAUDE.md` 照旧给入口）。
 - 预算：以 `tiktoken-rs` o200k_base 计量 instructions 文本；派生器先按四级裁剪（当前重点字数、进行中行数、待认领条数、入口条数）逼近内部目标 ≤6000（`TARGET_BUDGET_TOKENS`），**裁剪后仍 > 8000 token（`HARD_BUDGET_TOKENS`）即 initialize 失败**（`budget_exceeded`），记 `handshake.budget_exceeded`。**这是二元验收项**，不得降级为告警。真实库首次验收（2026-09-07）：项目/Studiolo + _规则 的路牌 1583 字符、o200k 931 token（cl100k 参考 1105），裁剪等级 0（见 verify-log）。
 - 成功记 `handshake.served`（类型、实例、路牌版本＝生成代次、实际 token 数）。
 
@@ -99,9 +105,20 @@
 |---|---|---|---|
 | `handshake` | 无 | 路牌文本 | `handshake.served` |
 | `list_entries` | `project`（白名单项） | 路径、revision、字节数、种类（note/attachment） | `content.read`（路径＝项目根） |
-| `read_note` | `path` | 正文（UTF-8）、revision、字节数；上限 4 MiB | `content.read`（路径、revision）|
+| `read_note` | `path`；可选 `lines`／`heading`／`outline` 三选一（见下） | 首行 `revision <hex>`，托管模式再接新鲜度行，然后正文（UTF-8）；上限 4 MiB | `content.read`（路径、revision），只要一段也是同一条 |
 | `search` | `project`、`text`、`mode`（full_text/path） | 命中路径、行号、片段（复用 workbench） | `content.read`（每个命中路径各一条，上限 100） |
 
+- `read_note` 只要一段（T-255；只有 MCP 工具，HTTP `/read/note` 仍只给整篇）：
+  - 都不给（或 `outline` 为 false）：整篇，和没有这三个参数时逐字节一样。
+  - `lines="a-b"`：第 a 到 b 行，从 1 起、两端都含，行号和 `search` 报的是同一套（按 `\n` 切，原来的换行不动）。
+    正文前多一行 `# 行 a-b · 共 N 行`。写法不对、从 0 起、反序、越界都回 `invalid_params`；越界那句带总行数。
+  - `heading="标题"`：该标题到下一个**同级或更高级**标题之前（含子节），头行同上。可以带 `#`（`## 标题`），带了就连级别一起核；
+    同名取第一处，头行写明同名几处。没有这个标题只回固定一句「没有这个标题」，不带别的内容。
+  - `outline=true`：头行 `# 大纲 · n 节 · 共 N 行`，之后每个标题一行 `起-止<TAB>## 标题`，井号个数是级别。行段可以直接交给 `lines`，
+    标题可以直接交给 `heading`，两种读法逐字节一样。标题超过 10000 个的笔记不给大纲和节（大纲会比原文大好几倍），固定一句叫你用 `lines`。
+  - 哪些行算标题和读模型的大纲同一套规则（跳过 frontmatter 和代码围栏，缩进照认，见 `vault-index.md`）；两套不许走岔由契约逐条对照。
+  - 先判路径、取到笔记，再看参数（类型也是这时才核，不交给反序列化）：越白名单、不存在、读不了的拒绝、措辞和审计都不因这三个参数改变。
+    参数写得对才记 `content.read`（整篇的 revision），记了再切，所以「行段越界」「没有这个标题」也各有一条读取记录；参数写得不对不记。
 - 审计**先于**返回：`content.read` 追加失败即拒绝返回，错误 `audit_unavailable`。
 - 白名单外路径、隐藏路径、越界：拒绝并记 `agent.action_denied`（reason=`outside_allowlist` / `unsafe_path`）；不回显宿主路径。
   接入策略平面后，前缀内但不在规则名单的规则文件记 `rule_not_whitelisted`，对外与白名单外同一句（§10）。
@@ -134,11 +151,16 @@
 | `rule_not_whitelisted` | 读能力集规则名单外的规则文件或规则母本（§10） | 与白名单外（`read_note`）或不存在（`policy_read`）同一对外错误，已审计 |
 | `audit_unavailable` | 账本不可用 | 降级握手 / tool 拒绝 |
 | `not_found` | 白名单内路径不存在 | tool 错误，已审计为拒绝 |
+| `read_note` 的参数不对 | `lines` 写法不对／越界、`heading` 是空的、类型不对、三样同时给了两样以上、标题太多给不出大纲 | JSON-RPC `-32602`，固定措辞 |
+| `read_note` 没有这个标题 | `heading` 在这篇里找不到 | JSON-RPC `-32002`「没有这个标题」，读取已审计 |
 
 ## 8. 契约测试清单
 
 - 对象安全与依赖方向：supply 不依赖 axum/rmcp；agent-server 不依赖 FsVaultBroker、ControlDb、auth。
 - 预算二元：构造超预算 INDEX 夹具 → initialize 失败且账本有 `handshake.budget_exceeded`；正常夹具 → instructions ≤8000 且六项齐全。
+- 可见段（`crates/agent-server/tests/signpost_visible_contract.rs`，白名单照生产单元模板的 `--allow`、工具说明用真实 `TOOLS`）：
+  生产规模下线内有除项目清单以外的全部内容且不触发裁剪；长待办、半数 emoji 的待办、四条上限都到线的容量提醒下仍在线内，且项目清单不受影响；
+  白名单涨到能力段自己放不下时硬约束与续读入口仍整节在线内。4096 在测试里写死，不引产品常量。
 - 身份：无 token 401；错 token 401 且 `agent.action_denied`（匿名的按入口和原因限频，认出类型的逐条，`mcp_cases/unrecognized.rs`、`auth_private/unrecognized.rs`）；正确 token → 实例落库并绑定会话；吊销类型后立即 401。身份库读不出来（测试把私有库文件改成 0640）→ 503 不带 challenge、会话不丢，恢复后同一令牌和会话照常可用（`mcp_transport_cases/identity_store.rs`、`http_text/availability.rs`、`mcp_transport_private/identity_outage.rs`）。
 - 类型 token 显示门禁（真实 PTY 驱动实际二进制，`crates/agent-server/tests/admin_terminal_contract.rs`
   ＋ `tests/support/admin_terminal.py`）：真实控制终端上恰好显示一次；无控制终端 / 全管道 /
@@ -174,6 +196,9 @@
   与 `cfg(not(debug_assertions))` 两种写法，这类用例不许写在测试目标的子模块里，测试里不许用运行时 `cfg!(debug_assertions)`）。部署验收在生产主机上原生跑
   运行包里的测试，满额负载不该和线上服务抢内存。
 - 白名单：读 `School/...` 或 `../` → 拒绝＋审计；`list_entries` 只列白名单项目。
+- `read_note` 只要一段（`crates/agent-server/tests/read_note_slice_contract.rs`，T-255）：不给新参数逐字节不变；行段、越界、
+  反序、0 行；标题节的边界、同名、带 `#`；没有标题只回一句；大纲与读模型的大纲逐条一致、区间与 `lines`／`heading` 逐字节一致；
+  五种结果的 `content.read` 与整篇读完全相同；越白名单的拒绝措辞与审计不变；三选一；托管模式新鲜度行仍在前。
 - 审计先于返回：注入失败账本 → `read_note` 拒绝且无正文返回；降级握手不含 vault 内容。
 - 四维查询：两个类型两个实例各读若干路径 → `admin reads` 按类型/实例/时间/路径前缀过滤正确；重建索引与增量一致。
 - 真实 loopback：用 rmcp 客户端跑完整 initialize → handshake → list → read → search。
