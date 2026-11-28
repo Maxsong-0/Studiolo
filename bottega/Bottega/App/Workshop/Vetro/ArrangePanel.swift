@@ -58,6 +58,9 @@ struct ArrangePanel: View {
                 ) { model.setArchived(line.id, !arrangement.isArchived) }
             }
             .disabled(!canSend)
+            if model.archiving == line.id, let question = TerminalRules.archiveQuestion(busy: model.terminals.busy(in: line.id)) {
+                archiveQuestion(question)
+            }
             if let note = note(canSend: canSend) {
                 Text(verbatim: note).font(.system(size: 10.5)).foregroundStyle(.secondary)
             }
@@ -68,9 +71,23 @@ struct ArrangePanel: View {
             name = model.state.title(of: line)
             isNaming = true
         }
+        .onDisappear { if model.archiving == line.id { model.archiving = nil } }
         // What LMAS took comes back as the name; what the user is typing meanwhile is left alone.
         .onChange(of: model.state.title(of: line)) { old, new in
             if name.trimmingCharacters(in: .whitespacesAndNewlines) == old { name = new }
+        }
+    }
+
+    /// A command runs in the line's terminal (T-252): archiving ends it, so the panel asks, and its own button sends.
+    private func archiveQuestion(_ question: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: question).font(.system(size: 11.5)).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                button("Cancel", symbol: "xmark", help: "Leave the line as it is") { model.archiving = nil }
+                button("Archive and End", symbol: "archivebox", help: "Archive the line and end what runs in its terminal") {
+                    model.archiveEndingTerminals(line.id)
+                }
+            }
         }
     }
 

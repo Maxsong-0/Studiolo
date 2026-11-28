@@ -28,7 +28,7 @@ struct WorkshopView: View {
                     }
                     .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
                 }
-                MainPane(panel: drawn.panel, window: window)
+                MainPane(panel: drawn.panel, window: window, height: Double(proxy.size.height) - 2 * WindowMeasures.margin)
             }
             .animation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.36), value: model.showsSidebar)
             .padding(WindowMeasures.margin)
@@ -58,7 +58,8 @@ struct WorkshopView: View {
     }
 }
 
-/// The main pane: the page's title and tools along the top, the page, and the inspector on the right.
+/// The main pane: the page's title and tools along the top, the page, the inspector on the right, and the line's
+/// terminal across the bottom.
 struct MainPane: View {
     @Environment(WorkshopModel.self) private var model
     @Environment(Look.self) private var look
@@ -66,6 +67,8 @@ struct MainPane: View {
     /// How wide the panel is drawn; nil when it is put away.
     let panel: Double?
     let window: Double
+    /// The pane's own height, which the terminal's drawer leaves the page room in.
+    let height: Double
 
     var body: some View {
         VStack(spacing: 0) {
@@ -87,7 +90,13 @@ struct MainPane: View {
                 }
             }
             .animation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.36), value: model.showsInspector)
+            if let drawer = model.terminalDrawer {
+                TerminalDrawer(line: drawer.line, place: drawer.place, pane: height)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
         }
+        // Going between two lines whose drawers are both up, or both down, moves nothing.
+        .animation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.36), value: model.terminalDrawer != nil)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .vetroPane(cornerRadius: 20)
         // Over the main pane only, as in the canvas: the sidebar stays as it is.
@@ -170,10 +179,40 @@ private struct PageHeader: View {
             .buttonStyle(.plain)
             .help(model.showsInspector ? "Hide the panel" : "Show the panel")
             .accessibilityLabel(model.showsInspector ? "Hide the panel" : "Show the panel")
+            if let id = model.page.line, let availability = model.terminalAvailability(of: id) {
+                TerminalButton(line: id, availability: availability)
+            }
         }
         .padding(3)
         .glassBehind(.clear.tint(look.surface), in: .capsule)
         .vetroEdge(in: Capsule())
+    }
+}
+
+/// Puts the line's terminal up or away (⌘J). Greyed, with the reason in its help, when the line has a worktree but
+/// its terminal cannot open.
+private struct TerminalButton: View {
+    @Environment(WorkshopModel.self) private var model
+    @Environment(Look.self) private var look
+    let line: String
+    let availability: TerminalRules.Availability
+
+    var body: some View {
+        let isShown = model.terminals.isShown(line)
+        let why: String? = if case .unavailable(let reason) = availability { reason } else { nil }
+        Button { model.toggleTerminal() } label: {
+            Image(systemName: "apple.terminal")
+                .font(.system(size: 13))
+                .frame(width: 28, height: 28)
+                .background(isShown && why == nil ? look.selection : .clear, in: .circle)
+                .contentShape(.circle)
+                // Dimmed rather than disabled: a disabled button shows no help, and the help says why.
+                .opacity(why == nil ? 1 : 0.4)
+        }
+        .buttonStyle(.plain)
+        .help(why ?? (isShown ? "Hide the terminal (⌘J)" : "Open a terminal in this line's worktree (⌘J)"))
+        .accessibilityLabel(isShown ? "Hide terminal" : "Show terminal")
+        .accessibilityHint(why ?? "")
     }
 }
 

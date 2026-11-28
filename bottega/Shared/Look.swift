@@ -110,12 +110,13 @@ final class Look {
 
     var colorScheme: ColorScheme { isDark ? .dark : .light }
 
+    /// Dark glass on a light photo, or light glass on a dark one: it needs more body to keep text apart from the photo.
+    var isAgainstThePhoto: Bool { isDark == photo.isLight }
+
     /// How much colour the glass carries over the photo (the canvas's `--glo`).
     var tintOpacity: Double {
         let base = (100 - transparency) / 100
-        // Dark glass on a light photo, or light glass on a dark one, needs more body to keep text apart from it.
-        let mismatched = isDark == photo.isLight
-        return min(1, base * (mismatched ? (isDark ? 1.8 : 1.7) : 1))
+        return min(1, base * (isAgainstThePhoto ? (isDark ? 1.8 : 1.7) : 1))
     }
 
     /// Strength of everything glass adds besides its tint (`--gk`): 1 at 82 % and below, 0 when fully clear.

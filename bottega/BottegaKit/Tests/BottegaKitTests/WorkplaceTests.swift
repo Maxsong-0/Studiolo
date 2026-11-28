@@ -110,6 +110,20 @@ struct WorkplaceTests {
                 == .at(.init(worktree: "/Users/max/wt/card-2", gitDir: "/Users/max/app/.git/worktrees/card-2")))
     }
 
+    @Test func aWorkerOnTwoCardsWorksWhereItStartedLast() throws {
+        // By when each started, not by the order the events came in.
+        func started(_ card: String, at: UInt64) -> Event {
+            .cardStarted(
+                .init(
+                    card: card, worker: "coder-x", worktree: "/wt/\(card)", branch: "lmas/\(card)", base: "b",
+                    gitDir: "/git/\(card)", freshStart: nil, task: "t-\(card)", atMs: at))
+        }
+        let state = try state(
+            [started("card-a", at: 2), started("card-b", at: 1)], [letter("m-20", from: Session.coordinator, to: "coder-x")])
+        #expect(
+            state.workplace(of: try line("m-20", in: state)) == .at(.init(worktree: "/wt/card-a", gitDir: "/git/card-a")))
+    }
+
     @Test func theNameIsTheFoldersOwn() {
         #expect(Workplace(worktree: "/a/b/card-12-backoff", gitDir: "/g").name == "card-12-backoff")
         #expect(Workplace(worktree: "/a/b/card-12/", gitDir: "/g").name == "card-12")

@@ -95,6 +95,10 @@ final class WorkshopModel {
     /// ⌘K (`WorkshopPalette`).
     var showsPalette = false
     @ObservationIgnored let notifier = FinishedNotifier()
+    /// The lines' terminals (T-252): this Mac's, started here, never through LMAS.
+    @ObservationIgnored let terminals = LineTerminals()
+    /// The line whose arrange panel asks whether to end a running command by archiving the line.
+    var archiving: String?
 
     /// The app came to the front: what was on screen is seen, and so is what a notification told.
     func cameToFront() {
@@ -197,6 +201,11 @@ final class WorkshopModel {
         guard !isRunning else { return }
         isRunning = true
         begin()
+        #if DEBUG
+        // `BOTTEGA_TERMINAL=1`: the open line's drawer is up, for a screenshot. A recording is read by now. It opens a
+        // shell and runs nothing else.
+        if ProcessInfo.processInfo.environment["BOTTEGA_TERMINAL"] != nil { toggleTerminal() }
+        #endif
     }
 
     private func begin() {
@@ -261,6 +270,7 @@ final class WorkshopModel {
             if status == .live {
                 reportSeen()
                 notifier.askPermission()
+                endArchivedTerminals()
             }
         case .reset(let start):
             state = WorkshopState(startingAt: start)
@@ -288,6 +298,8 @@ final class WorkshopModel {
         do {
             for record in records { try state.apply(record) }
             if let earlier { notifier.tell(state.finished(since: earlier)) }
+            // Only once events are how things are: catching up goes through archives long since undone.
+            if isLive { endArchivedTerminals() }
         } catch {
             // The link checks the numbers before it passes records on; if they still do not fit, stop all the same.
             // Reconnect and Reload All Events then start over with a new link (`startOver`).
@@ -641,8 +653,25 @@ final class WorkshopModel {
         arrange(.arrange(line: line, title: nil, pinned: isPinned, archived: nil))
     }
 
+    /// Archiving ends the line's terminals once LMAS has it archived. With a command running in one, the arrange
+    /// panel asks first, and its own button sends it (`archiveEndingTerminals`).
     func setArchived(_ line: String, _ isArchived: Bool) {
+        if isArchived, terminals.busy(in: line) > 0 {
+            archiving = line
+            if arranging?.line != line { arranging = Arranging(line: line, inSidebar: false) }
+            return
+        }
         arrange(.arrange(line: line, title: nil, pinned: nil, archived: isArchived))
+    }
+
+    func archiveEndingTerminals(_ line: String) {
+        archiving = nil
+        arrange(.arrange(line: line, title: nil, pinned: nil, archived: true))
+    }
+
+    /// Those of the lines LMAS has archived, from this Mac or any other.
+    private func endArchivedTerminals() {
+        terminals.endArchived { self.state.arrangement(of: $0).isArchived }
     }
 
     /// Kept and sent later while LMAS is out of reach, as a letter is (`IntentDraft.keeps`).

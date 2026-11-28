@@ -1,21 +1,33 @@
 // Bottega, modified from Droppy Code. Droppy Code by Jordy Spruit (Droppy), https://getdroppycode.app. GNU AGPL v3 with additional terms, see LICENSE.
 import Foundation
 
-// 红灯用的空壳：接口先立起来，用例先红，再换成真的实现。
+// The scripts a worktree's own file lists, which the terminal drawer offers to run (vault Bottega-6 D7). The file is in
+// the agent's worktree, so the agent can write it: it is read warily, and nothing in it runs before the user has seen
+// the command and said yes (`ScriptApprovals`, `ScriptStep`).
 
+/// One script a file lists. Its name is how the user picks it and how its terminal tab is known.
 struct WorktreeScript: Equatable, Sendable, Identifiable {
     let name: String
     let command: String
+    /// A word the upstream app knew (`test`, `build`…) or an SF Symbol's name; nil when it gives none.
     let icon: String?
 
     var id: String { name }
 }
 
 enum WorktreeScripts {
+    /// Looked for in this order at the worktree's root: Bottega's, then the one Droppy Code wrote, which reads the same.
     static let fileNames = ["bottega.json", "droppy-code.json"]
+    /// More than any list of scripts needs: a bigger file is not read at all.
     static let largest = 256 * 1024
 
-    enum Problem: Equatable, Sendable { case notAPlainFile, tooBig, notScripts }
+    enum Problem: Equatable, Sendable {
+        /// A link, a folder, anything but a file of its own.
+        case notAPlainFile
+        case tooBig
+        /// Not a JSON object, or its `scripts` is not a list.
+        case notScripts
+    }
 
     enum Reading: Equatable, Sendable {
         case noFile
@@ -23,33 +35,57 @@ enum WorktreeScripts {
         case unreadable(file: String, Problem)
     }
 
-    static func parse(_ data: Data) -> [WorktreeScript]? { [] }
-
-    static func read(in worktree: String) -> Reading { .noFile }
-}
-
-struct ScriptApprovals: Sendable {
-    func isApproved(_ command: String, in worktree: String) -> Bool { true }
-
-    mutating func approve(_ command: String, in worktree: String) {}
-}
-
-enum ScriptStep {
-    enum Outcome: Equatable, Sendable {
-        case confirm(WorktreeScript)
-        case start(WorktreeScript)
-        case refused
-        case gone
-        case unreadable(file: String, WorktreeScripts.Problem)
+    /// The scripts, in the file's order. An entry with no name or no command is left out, and so is a second one by a
+    /// name already listed, so that nothing can slip in under a name the user said yes to. Nil when the file is not
+    /// one at all; a file with no `scripts` lists none.
+    static func parse(_ data: Data) -> [WorktreeScript]? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        guard let entries = root["scripts"] else { return [] }
+        guard let list = entries as? [Any] else { return nil }
+        var seen: Set<String> = []
+        return list.compactMap { entry -> WorktreeScript? in
+            guard let fields = entry as? [String: Any], let name = fields["name"] as? String, !name.isEmpty,
+                let command = fields["command"] as? String, seen.insert(name).inserted
+            else { return nil }
+            return WorktreeScript(name: name, command: command, icon: fields["icon"] as? String)
+        }
     }
 
-    static func pressed(
-        _ name: String, in reading: WorktreeScripts.Reading, worktree: String, approvals: ScriptApprovals, isHuman: Bool
-    ) -> Outcome {
-        .gone
+    /// The first of the two files that is there. One that is there but cannot be read is said to be so; the other is
+    /// not looked at then, or a link or a broken file could swap in a list of the agent's choosing.
+    static func read(in worktree: String) -> Reading {
+        for name in fileNames {
+            switch contents(of: "\(worktree)/\(name)") {
+            case .absent: continue
+            case .refused(let problem): return .unreadable(file: name, problem)
+            case .read(let data):
+                guard let scripts = parse(data) else { return .unreadable(file: name, .notScripts) }
+                return .listed(file: name, scripts)
+            }
+        }
+        return .noFile
     }
 
-    static func confirmed(_ script: WorktreeScript, worktree: String, approvals: inout ScriptApprovals, isHuman: Bool) -> Outcome {
-        .start(script)
+    private enum Contents {
+        case absent
+        case refused(Problem)
+        case read(Data)
+    }
+
+    /// Opens the file itself, never what a link points at, and checks what was opened: no gap between looking and
+    /// reading for the file to be swapped in.
+    private static func contents(of path: String) -> Contents {
+        let descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else {
+            if errno == ENOENT || errno == ENOTDIR { return .absent }
+            return .refused(.notAPlainFile)
+        }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return .refused(.notAPlainFile) }
+        guard info.st_size <= largest else { return .refused(.tooBig) }
+        guard let data = try? handle.read(upToCount: largest + 1) ?? Data() else { return .refused(.notAPlainFile) }
+        guard data.count <= largest else { return .refused(.tooBig) }
+        return .read(data)
     }
 }
