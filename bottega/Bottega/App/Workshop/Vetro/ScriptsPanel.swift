@@ -143,8 +143,8 @@ struct ScriptsPanel: View {
             } action: { _, scroll in
                 review.scrolled(offset: scroll[0], visible: scroll[1], content: scroll[2], of: script.command)
             }
-            .background(look.surface, in: .rect(cornerRadius: 8))
-            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(look.line) }
+            .background(look.surface, in: .rect(cornerRadius: 8, style: .continuous))
+            .vetroEdge(in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             Text(verbatim: WorktreeScripts.size(of: script.command) + (review.canRun(script.command) ? "" : " · scroll to its end to run it"))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
