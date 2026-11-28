@@ -23,6 +23,8 @@ enum TerminalRules {
     /// A line with terminals still running and, now, nowhere to open another.
     static let noWorktreeNow = "This line has no worktree now."
     static let stillRunning = "Its terminals still run: ⌘J shows them."
+    /// A tab left where the line worked before.
+    static let worksElsewhereNow = "The line works in another worktree now: + opens a terminal there."
 
     static func couldNotSetUp(_ why: String) -> String { "The line's worktree could not be set up: \(why)" }
 
@@ -64,6 +66,21 @@ enum TerminalRules {
         }
         if let why = drawer.why { return Button(isEnabled: true, help: "\(why) \(stillRunning)") }
         return Button(isEnabled: true, help: isShown ? "Hide the terminal (⌘J)" : "Open a terminal in this line's worktree (⌘J)")
+    }
+
+    /// Why a tab whose shell has exited gets no other in its place; nil, it does. Only where the line works now: not with
+    /// nowhere to (review R2-F1), and not where it worked before, so a shell never starts in another folder than the one
+    /// its tab was opened in.
+    static func noRestart(of tab: TabPlace, in drawer: Drawer?) -> String? {
+        guard let drawer, let worktree = drawer.worktree, let gitDir = drawer.gitDir else { return drawer?.why ?? noWorktreeNow }
+        return tab.worktree == worktree && tab.gitDir == gitDir ? nil : worksElsewhereNow
+    }
+
+    /// The drawers put away: those of lines with none to show now (`drawer`), so that none comes back up by itself once
+    /// its line has somewhere to work again (review R2-F4). Not while catching up, as with `linesToEnd`.
+    static func drawersToPutAway(_ shown: some Sequence<String>, isLive: Bool, hasDrawer: (String) -> Bool) -> [String] {
+        guard isLive else { return [] }
+        return shown.filter { !hasDrawer($0) }.sorted()
     }
 
     /// A folder at a full path, itself and not a link to one: a link in its place would open the terminal wherever

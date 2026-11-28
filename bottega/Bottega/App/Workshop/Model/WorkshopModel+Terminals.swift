@@ -20,18 +20,24 @@ extension WorkshopModel {
         }
     }
 
-    /// The open line's drawer as the rules have it: where a new tab opens, or why none can while some still run.
-    private var openLineDrawer: (line: String, drawer: TerminalRules.Drawer)? {
-        guard let id = page.line,
-              let drawer = TerminalRules.drawer(terminalAvailability(of: id), hasTabs: !terminals.tabs(of: id).isEmpty)
-        else { return nil }
-        return (id, drawer)
+    /// The line's drawer as the rules have it: where a new tab opens, or why none can while some still run.
+    private func drawer(of line: String) -> TerminalRules.Drawer? {
+        TerminalRules.drawer(terminalAvailability(of: line), hasTabs: !terminals.tabs(of: line).isEmpty)
     }
 
-    /// Where the open line's new terminals open, when they can.
-    var terminalPlace: Workplace? {
-        openLineDrawer.flatMap { Self.place(of: $0.drawer) }
+    private var openLineDrawer: (line: String, drawer: TerminalRules.Drawer)? {
+        guard let id = page.line, let found = drawer(of: id) else { return nil }
+        return (id, found)
     }
+
+    /// Where the line's new terminals open, when they can: as of now, the folders looked at again. What opens one asks
+    /// this when it is pressed, not what the window last drew.
+    func terminalPlace(of line: String) -> Workplace? {
+        drawer(of: line).flatMap { Self.place(of: $0) }
+    }
+
+    /// The open line's.
+    var terminalPlace: Workplace? { page.line.flatMap { terminalPlace(of: $0) } }
 
     /// The open line's drawer, when it is up: where new tabs open, or why none can.
     var terminalDrawer: (line: String, place: Workplace?, why: String?)? {
@@ -47,9 +53,35 @@ extension WorkshopModel {
         terminals.toggle(open.line, at: Self.place(of: open.drawer))
     }
 
+    /// Another tab in the open line's drawer.
     func newTerminal() {
-        guard let id = page.line, let place = terminalPlace else { return }
-        terminals.open(id, at: place)
+        guard let id = page.line else { return }
+        newTerminal(in: id)
+    }
+
+    func newTerminal(in line: String) {
+        guard let place = terminalPlace(of: line) else { return }
+        terminals.open(line, at: place)
+    }
+
+    /// Why a tab whose shell has exited gets no other in its place; nil, it does.
+    func noRestart(of tab: LineTerminal) -> String? {
+        TerminalRules.noRestart(of: tab.tabPlace, in: drawer(of: tab.line))
+    }
+
+    func restartTerminal(_ tab: LineTerminal) {
+        guard noRestart(of: tab) == nil else { return }
+        terminals.restart(tab)
+    }
+
+    func closeTerminal(_ tab: LineTerminal) {
+        terminals.close(tab)
+        putAwayEmptyDrawers()
+    }
+
+    /// The drawers of lines with nothing running and nowhere to open a terminal, down; not while catching up.
+    func putAwayEmptyDrawers() {
+        terminals.putAway(isLive: isLive) { drawer(of: $0) != nil }
     }
 
     private static func place(of drawer: TerminalRules.Drawer) -> Workplace? {

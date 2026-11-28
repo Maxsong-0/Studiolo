@@ -73,14 +73,15 @@ struct TerminalDrawer: View {
         .animation(.easeOut(duration: 0.16), value: showsScripts)
         .padding(EdgeInsets(top: 0, leading: 10, bottom: TerminalRules.gapBelow, trailing: 10))
         .onChange(of: line) { showsScripts = false }
-        .onChange(of: place == nil) { if place == nil { showsScripts = false } }
+        // Its list, and the command it may be asking about, are of the worktree it opened on (review R2-F7).
+        .onChange(of: place) { showsScripts = false }
     }
 
     // MARK: Header
 
     private func header(tabs: [LineTerminal], selected: LineTerminal?) -> some View {
-        // Where the line works, or, with nowhere now, where the shell in front runs.
-        let shown = place ?? selected.map { Workplace(worktree: $0.worktree, gitDir: $0.gitDir) }
+        // Where the shell in front runs, which is where typing goes; the line may work in another worktree by now.
+        let shown = selected.map { Workplace(worktree: $0.worktree, gitDir: $0.gitDir) } ?? place
         return HStack(spacing: 6) {
             Text(verbatim: "Terminal · \(UntrustedText.line(shown?.name ?? "", limit: 48)) · this Mac only")
                 .font(.system(size: 10, design: .monospaced))
@@ -97,8 +98,9 @@ struct TerminalDrawer: View {
                         ForEach(tabs) { tab in
                             TerminalTab(
                                 tab: tab, isSelected: tab.id == selected?.id,
+                                noRestart: tab.hasEnded ? model.noRestart(of: tab) : nil,
                                 select: { model.terminals.select(tab) },
-                                restart: { model.terminals.restart(tab) },
+                                restart: { model.restartTerminal(tab) },
                                 close: { close(tab) })
                         }
                     }
@@ -106,11 +108,11 @@ struct TerminalDrawer: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            tool("play", help: why ?? "Run a script from this worktree", label: "Scripts", isOn: showsScripts, isEnabled: place != nil) {
+            tool("play", help: why ?? "Run a script from the line's worktree", label: "Scripts", isOn: showsScripts, isEnabled: place != nil) {
                 if place != nil { showsScripts.toggle() }
             }
             tool("plus", help: why ?? "New terminal", label: "New terminal", isEnabled: place != nil) {
-                if let place { model.terminals.open(line, at: place) }
+                model.newTerminal(in: line)
             }
             tool("chevron.down", help: "Hide the terminal (⌘J)", label: "Hide terminal") { model.terminals.hide(line) }
         }
@@ -150,13 +152,21 @@ struct TerminalDrawer: View {
             if tab.hasEnded {
                 HStack(spacing: 10) {
                     Text(verbatim: ended(tab)).foregroundStyle(.secondary)
-                    Button("Start a New Shell") { model.terminals.restart(tab) }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.tint)
+                    restartButton(tab)
                 }
                 .font(.system(size: 11.5))
             }
         }
+    }
+
+    private func restartButton(_ tab: LineTerminal) -> some View {
+        let noRestart = model.noRestart(of: tab)
+        return Button("Start a New Shell") { model.restartTerminal(tab) }
+            .buttonStyle(.plain)
+            .foregroundStyle(.tint)
+            .opacity(noRestart == nil ? 1 : 0.4)
+            .help(noRestart ?? "Start a new shell in this tab")
+            .accessibilityHint(noRestart ?? "")
     }
 
     private func ended(_ tab: LineTerminal) -> String {
@@ -167,7 +177,7 @@ struct TerminalDrawer: View {
     private var noShell: some View {
         VStack(spacing: 8) {
             Text("No shell open for this line").font(.system(size: 12)).foregroundStyle(.secondary)
-            Button("New Shell") { if let place { model.terminals.open(line, at: place) } }
+            Button("New Shell") { model.newTerminal(in: line) }
                 .buttonStyle(.glass)
                 .controlSize(.small)
                 .disabled(place == nil)
@@ -178,7 +188,7 @@ struct TerminalDrawer: View {
     /// Asked first while a command runs in it.
     private func close(_ tab: LineTerminal) {
         if tab.isBusy, !TerminalAsk.confirm(TerminalRules.closeQuestion, doing: "Close") { return }
-        model.terminals.close(tab)
+        model.closeTerminal(tab)
     }
 
     // MARK: The top edge
@@ -206,6 +216,8 @@ private struct TerminalTab: View {
     @Environment(Look.self) private var look
     let tab: LineTerminal
     let isSelected: Bool
+    /// Why its exited shell gets no other in its place; nil, it does.
+    let noRestart: String?
     let select: () -> Void
     let restart: () -> Void
     let close: () -> Void
@@ -222,8 +234,10 @@ private struct TerminalTab: View {
                     Image(systemName: "arrow.clockwise").font(.system(size: 8.5, weight: .bold))
                 }
                 .buttonStyle(.plain)
-                .help("Start a new shell in this tab")
+                .opacity(noRestart == nil ? 1 : 0.4)
+                .help(noRestart ?? "Start a new shell in this tab")
                 .accessibilityLabel(Text(verbatim: "Restart \(UntrustedText.line(tab.title, limit: 32))"))
+                .accessibilityHint(noRestart ?? "")
             }
             Button(action: close) {
                 Image(systemName: "xmark").font(.system(size: 8.5, weight: .bold))

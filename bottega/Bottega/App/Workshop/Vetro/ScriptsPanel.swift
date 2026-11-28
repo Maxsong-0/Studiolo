@@ -15,12 +15,17 @@ struct ScriptsPanel: View {
     let close: () -> Void
 
     @State private var reading: WorktreeScripts.Reading?
-    /// The script whose command is up for the user to say yes to.
-    @State private var asking: WorktreeScript?
+    /// The script whose command is up for the user to say yes to, and the worktree whose file it is from.
+    @State private var asking: Asked?
     @State private var problem: String?
     @State private var hovered: String?
     /// Run waits until all of the command has been in view (`CommandReview`).
     @State private var review = CommandReview()
+
+    private struct Asked {
+        let script: WorktreeScript
+        let place: Workplace
+    }
 
     private static let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
 
@@ -42,7 +47,7 @@ struct ScriptsPanel: View {
             reading = WorktreeScripts.read(in: place.worktree)
             #if DEBUG
             if let name = ScriptsForAScreenshot.asked, case .listed(_, let scripts)? = reading {
-                asking = scripts.first { $0.name == name }
+                asking = scripts.first { $0.name == name }.map { Asked(script: $0, place: place) }
             }
             #endif
         }
@@ -107,11 +112,13 @@ struct ScriptsPanel: View {
 
     // MARK: Saying yes
 
-    private func confirmation(_ script: WorktreeScript) -> some View {
+    private func confirmation(_ asked: Asked) -> some View {
+        let script = asked.script
         let revealed = UntrustedText.revealing(script.command)
+        let folder = UntrustedText.line(asked.place.name, limit: 48)
         return VStack(alignment: .leading, spacing: 10) {
             Text(verbatim: "Run “\(UntrustedText.line(script.name, limit: 60))”?").font(.system(size: 13, weight: .semibold))
-            Text("An agent can change this file. This is the command as it stands, run in the line's worktree as you.")
+            Text(verbatim: "An agent can change this file. This is the command as it stands, run as you in \(folder), the line's worktree.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -155,7 +162,7 @@ struct ScriptsPanel: View {
                 }
                 .buttonStyle(.glass)
                 // No Return for it: Return typed into the terminal below must stay the terminal's.
-                Button("Run") { run(script) }
+                Button("Run") { run(asked) }
                     .buttonStyle(.glassProminent)
                     .disabled(!review.canRun(script.command))
             }
@@ -170,20 +177,23 @@ struct ScriptsPanel: View {
 
     // MARK: Acting
 
+    /// Where the line works as of the press decides, not where it did when the list was drawn.
     private func press(_ script: WorktreeScript) {
         let isHuman = (try? HumanInput.take()) != nil
-        take(model.terminals.press(script.name, in: line, at: place, isHuman: isHuman))
+        guard let now = model.terminalPlace(of: line) else { return take(.moved, at: place) }
+        take(model.terminals.press(script.name, in: line, at: now, isHuman: isHuman), at: now)
     }
 
-    private func run(_ script: WorktreeScript) {
+    private func run(_ asked: Asked) {
         let isHuman = (try? HumanInput.take()) != nil
-        take(model.terminals.confirm(script, in: line, at: place, isHuman: isHuman))
+        let now = model.terminalPlace(of: line)
+        take(model.terminals.confirm(asked.script, seenIn: asked.place, in: line, at: now, isHuman: isHuman), at: now ?? place)
     }
 
-    private func take(_ outcome: ScriptStep.Outcome) {
+    private func take(_ outcome: ScriptStep.Outcome, at place: Workplace) {
         switch outcome {
         case .confirm(let script):
-            asking = script
+            asking = Asked(script: script, place: place)
             problem = nil
         case .start:
             asking = nil
@@ -191,6 +201,9 @@ struct ScriptsPanel: View {
             close()
         case .refused:
             problem = "That press did not come from your keyboard or mouse. Click Run yourself."
+        case .moved:
+            asking = nil
+            problem = "The line does not work in that worktree any more. Nothing was run."
         case .gone:
             asking = nil
             reading = WorktreeScripts.read(in: place.worktree)

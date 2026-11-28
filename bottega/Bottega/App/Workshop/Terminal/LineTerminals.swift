@@ -70,7 +70,7 @@ final class LineTerminals {
     }
 
     /// Another shell where this one was, by the same name and for the same script; with a command, the script run
-    /// again.
+    /// again. Whether it may start there is the caller's to ask first (`noRestart`; `run` has it from the tab it picks).
     func restart(_ tab: LineTerminal, command: String? = nil) {
         tab.end()
         let fresh = LineTerminal(
@@ -109,6 +109,11 @@ final class LineTerminals {
         for line in TerminalRules.linesToEnd(Set(tabs.keys).union(shown), isLive: isLive, isArchived: isArchived) { end(line) }
     }
 
+    /// The drawers with nothing to show any more, down (`drawersToPutAway`).
+    func putAway(isLive: Bool, hasDrawer: (String) -> Bool) {
+        for line in TerminalRules.drawersToPutAway(shown, isLive: isLive, hasDrawer: hasDrawer) { shown.remove(line) }
+    }
+
     /// How many are running a command: the line's, or all of them.
     func busy(in line: String? = nil) -> Int {
         let all = line.map { tabs(of: $0) } ?? tabs.values.flatMap { $0 }
@@ -126,18 +131,22 @@ final class LineTerminals {
         return outcome
     }
 
-    /// Run on the confirmation that showed `script`'s command.
-    func confirm(_ script: WorktreeScript, in line: String, at place: Workplace, isHuman: Bool) -> ScriptStep.Outcome {
-        let outcome = ScriptStep.confirmed(script, worktree: place.worktree, approvals: &approvals, isHuman: isHuman)
-        if case .start(let script) = outcome { run(script, in: line, at: place) }
+    /// Run on the confirmation that showed `script`'s command as the file in `seen` has it; `place` is where the line
+    /// works as of the press.
+    func confirm(
+        _ script: WorktreeScript, seenIn seen: Workplace, in line: String, at place: Workplace?, isHuman: Bool
+    ) -> ScriptStep.Outcome {
+        let outcome = ScriptStep.confirmed(
+            script, seenIn: seen.worktree, worktree: place?.worktree, approvals: &approvals, isHuman: isHuman)
+        if case .start(let script) = outcome, let place { run(script, in: line, at: place) }
         return outcome
     }
 
     /// In its own tab: the one it ran in last here, started over, or a new one.
     private func run(_ script: WorktreeScript, in line: String, at place: Workplace) {
         let list = tabs(of: line)
-        let places = list.map { TerminalRules.TabPlace(script: $0.script, worktree: $0.worktree, gitDir: $0.gitDir) }
-        if let index = TerminalRules.tab(forScript: script.name, worktree: place.worktree, gitDir: place.gitDir, among: places) {
+        if let index = TerminalRules.tab(
+            forScript: script.name, worktree: place.worktree, gitDir: place.gitDir, among: list.map(\.tabPlace)) {
             restart(list[index], command: script.command)
         } else {
             open(line, at: place, script: script)

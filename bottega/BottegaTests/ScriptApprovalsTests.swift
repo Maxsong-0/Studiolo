@@ -44,7 +44,7 @@ struct ScriptApprovalsTests {
 
     @Test func runOnTheConfirmationRunsWhatItShowedAndRemembersIt() {
         var approvals = ScriptApprovals()
-        let next = ScriptStep.confirmed(test, worktree: worktree, approvals: &approvals, isHuman: true)
+        let next = ScriptStep.confirmed(test, seenIn: worktree, worktree: worktree, approvals: &approvals, isHuman: true)
         #expect(next == .start(test))
         #expect(approvals.isApproved("npm test", in: worktree))
         #expect(ScriptStep.pressed("Test", in: listed(test), worktree: worktree, approvals: approvals, isHuman: true) == .start(test))
@@ -52,10 +52,22 @@ struct ScriptApprovalsTests {
 
     @Test func aPressThatDidNotComeFromTheUsersHandsRunsNothing() {
         var approvals = ScriptApprovals()
-        #expect(ScriptStep.confirmed(test, worktree: worktree, approvals: &approvals, isHuman: false) == .refused)
+        #expect(ScriptStep.confirmed(test, seenIn: worktree, worktree: worktree, approvals: &approvals, isHuman: false) == .refused)
         #expect(!approvals.isApproved("npm test", in: worktree))
         approvals.approve("npm test", in: worktree)
         #expect(ScriptStep.pressed("Test", in: listed(test), worktree: worktree, approvals: approvals, isHuman: false) == .refused)
+    }
+
+    /// The line went to another worktree, or to none, while the command was up: the yes is not for there (review R2-F7).
+    @Test func aYesIsNotForTheWorktreeTheLineWentToSince() {
+        var approvals = ScriptApprovals()
+        let other = "/Users/max/wt/card-2"
+        #expect(ScriptStep.confirmed(test, seenIn: worktree, worktree: other, approvals: &approvals, isHuman: true) == .moved)
+        #expect(ScriptStep.confirmed(test, seenIn: worktree, worktree: nil, approvals: &approvals, isHuman: true) == .moved)
+        #expect(!approvals.isApproved("npm test", in: worktree))
+        #expect(!approvals.isApproved("npm test", in: other))
+        // Not by the user's hands comes first, whatever else is so.
+        #expect(ScriptStep.confirmed(test, seenIn: worktree, worktree: other, approvals: &approvals, isHuman: false) == .refused)
     }
 
     @Test func aCommandChangedSinceTheYesIsShownAgain() {

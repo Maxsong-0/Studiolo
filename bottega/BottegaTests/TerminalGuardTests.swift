@@ -79,6 +79,14 @@ struct TerminalGuardTests {
         withExtendedLifetime((guarding, behind)) {}
     }
 
+    /// The view a line's shell runs in has the guard where SwiftTerm puts the view itself (review R2-F8). Which one is
+    /// there, and no more: fed output that asks for the clipboard, the view without its guard would set this Mac's.
+    @Test func theViewALinesShellRunsInIsGuarded() {
+        let (view, outputGuard) = TerminalGuard.makeView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+        #expect(view.terminalDelegate === outputGuard)
+        withExtendedLifetime(outputGuard) {}
+    }
+
     @Test func onlyWebLinksOpen() {
         let (view, _, guarding, opened) = guarded()
         guarding.requestOpenLink(source: view, link: "https://example.com/docs", params: [:])

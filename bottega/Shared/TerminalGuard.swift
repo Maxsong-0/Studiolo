@@ -21,6 +21,15 @@ final class TerminalGuard: TerminalViewDelegate {
         self.openLink = openLink
     }
 
+    /// A terminal view that starts the line's shell, with its guard in place of the view itself, which is what SwiftTerm
+    /// sets (`LocalProcessTerminalView.setup`). The view holds the guard weakly: whoever keeps the one keeps the other.
+    @MainActor static func makeView(frame: NSRect) -> (view: LocalProcessTerminalView, outputGuard: TerminalGuard) {
+        let view = LocalProcessTerminalView(frame: frame)
+        let outputGuard = TerminalGuard(passingOnTo: view)
+        view.terminalDelegate = outputGuard
+        return (view, outputGuard)
+    }
+
     // MARK: Kept from the output
 
     func clipboardCopy(source: TerminalView, content: Data) {}

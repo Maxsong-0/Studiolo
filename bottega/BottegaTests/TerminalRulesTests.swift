@@ -126,6 +126,33 @@ struct TerminalRulesTests {
         #expect(TerminalRules.button(nil, hasTabs: true, isShown: true)?.isEnabled == true)
     }
 
+    /// An exited shell's tab gets another only where the line works now (review R2-F1): not with nowhere to, and not in
+    /// the worktree it worked in before.
+    @Test func anExitedShellStartsAgainOnlyWhereTheLineWorks() {
+        let tab = TerminalRules.TabPlace(script: nil, worktree: "/w/a", gitDir: "/g/a")
+        func drawer(_ worktree: String?, _ gitDir: String?, why: String? = nil) -> TerminalRules.Drawer {
+            .init(worktree: worktree, gitDir: gitDir, why: why)
+        }
+        #expect(TerminalRules.noRestart(of: tab, in: drawer("/w/a", "/g/a")) == nil)
+        #expect(TerminalRules.noRestart(of: tab, in: drawer("/w/b", "/g/a")) == TerminalRules.worksElsewhereNow)
+        #expect(TerminalRules.noRestart(of: tab, in: drawer("/w/a", "/g/b")) == TerminalRules.worksElsewhereNow)
+        #expect(TerminalRules.noRestart(of: tab, in: drawer(nil, nil, why: TerminalRules.backInQueue)) == TerminalRules.backInQueue)
+        #expect(TerminalRules.noRestart(of: tab, in: drawer(nil, nil, why: TerminalRules.notHere)) == TerminalRules.notHere)
+        #expect(TerminalRules.noRestart(of: tab, in: nil) == TerminalRules.noWorktreeNow)
+        // As the rules make the drawer of a card back in the queue.
+        let away = TerminalRules.drawer(.unavailable(TerminalRules.backInQueue), hasTabs: true)
+        #expect(TerminalRules.noRestart(of: tab, in: away) == TerminalRules.backInQueue)
+    }
+
+    /// A drawer with nothing to show goes down for good: it does not come back up by itself when the line has somewhere
+    /// to work again (review R2-F4). One with something to show stays, and none goes down while catching up.
+    @Test func onlyADrawerWithNothingToShowIsPutAway() {
+        let hasDrawer: (String) -> Bool = { $0 == "line-1" }
+        #expect(TerminalRules.drawersToPutAway(["line-2", "line-1", "card-9"], isLive: true, hasDrawer: hasDrawer) == ["card-9", "line-2"])
+        #expect(TerminalRules.drawersToPutAway(["line-1"], isLive: true, hasDrawer: hasDrawer).isEmpty)
+        #expect(TerminalRules.drawersToPutAway(["line-2"], isLive: false, hasDrawer: hasDrawer).isEmpty)
+    }
+
     @Test func thePageKeepsItsHeaderAndSomeToRead() {
         #expect(TerminalRules.leftForThePage == WindowMeasures.pageHeader + TerminalRules.pageToRead + TerminalRules.gapBelow)
         #expect(WindowMeasures.pageHeader == 52)

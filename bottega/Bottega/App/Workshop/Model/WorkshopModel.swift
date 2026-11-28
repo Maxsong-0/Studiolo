@@ -270,7 +270,7 @@ final class WorkshopModel {
             if status == .live {
                 reportSeen()
                 notifier.askPermission()
-                endArchivedTerminals()
+                settleTerminals()
             }
         case .reset(let start):
             state = WorkshopState(startingAt: start)
@@ -298,7 +298,7 @@ final class WorkshopModel {
         do {
             for record in records { try state.apply(record) }
             if let earlier { notifier.tell(state.finished(since: earlier)) }
-            endArchivedTerminals()
+            settleTerminals()
         } catch {
             // The link checks the numbers before it passes records on; if they still do not fit, stop all the same.
             // Reconnect and Reload All Events then start over with a new link (`startOver`).
@@ -668,9 +668,11 @@ final class WorkshopModel {
         arrange(.arrange(line: line, title: nil, pinned: nil, archived: true))
     }
 
-    /// Those of the lines LMAS has archived, from this Mac or any other; not while catching up (`linesToEnd`).
-    private func endArchivedTerminals() {
+    /// Ended: those of the lines LMAS has archived, from this Mac or any other (`linesToEnd`). Down: the drawers with
+    /// nothing left to show. Neither while catching up.
+    private func settleTerminals() {
         terminals.endArchived(isLive: isLive) { self.state.arrangement(of: $0).isArchived }
+        putAwayEmptyDrawers()
     }
 
     /// Kept and sent later while LMAS is out of reach, as a letter is (`IntentDraft.keeps`).

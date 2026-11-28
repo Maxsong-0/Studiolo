@@ -33,6 +33,8 @@ enum ScriptStep {
         case start(WorktreeScript)
         /// The press did not come from the user's hands.
         case refused
+        /// The line works in another worktree than the one the command was shown for, or in none.
+        case moved
         /// The file no longer lists it.
         case gone
         case unreadable(file: String, WorktreeScripts.Problem)
@@ -53,10 +55,14 @@ enum ScriptStep {
         return isHuman ? .start(script) : .refused
     }
 
-    /// Run was pressed on the confirmation that showed `script`: that command runs, the one the user saw, and is
-    /// said yes to from now on.
-    static func confirmed(_ script: WorktreeScript, worktree: String, approvals: inout ScriptApprovals, isHuman: Bool) -> Outcome {
+    /// Run was pressed on the confirmation that showed `script`, from the file in the worktree `seenIn`: that command runs,
+    /// the one the user saw, and is said yes to from now on. Only there: the yes was not for the worktree the line has
+    /// gone to since (`worktree`; nil, none), whose files are others (review R2-F7).
+    static func confirmed(
+        _ script: WorktreeScript, seenIn: String, worktree: String?, approvals: inout ScriptApprovals, isHuman: Bool
+    ) -> Outcome {
         guard isHuman else { return .refused }
+        guard let worktree, worktree == seenIn else { return .moved }
         approvals.approve(script.command, in: worktree)
         return .start(script)
     }

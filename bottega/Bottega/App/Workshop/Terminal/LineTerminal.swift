@@ -37,20 +37,20 @@ final class LineTerminal: Identifiable {
         self.gitDir = gitDir
         self.title = title
         self.script = script
-        let view = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 640, height: 200))
-        let outputGuard = TerminalGuard(passingOnTo: view)
+        let (view, outputGuard) = TerminalGuard.makeView(frame: NSRect(x: 0, y: 0, width: 640, height: 200))
         self.view = view
         self.outputGuard = outputGuard
         // SF Mono, as every bit of code in the window (Bottega-5).
         view.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
         view.optionAsMetaKey = true
-        // In place of the view itself, which SwiftTerm set (`LocalProcessTerminalView.setup`).
-        view.terminalDelegate = outputGuard
         let bridge = Bridge(terminal: self)
         self.bridge = bridge
         view.processDelegate = bridge
         Task { await start(command) }
     }
+
+    /// As the rules see it.
+    var tabPlace: TerminalRules.TabPlace { .init(script: script, worktree: worktree, gitDir: gitDir) }
 
     var hasEnded: Bool {
         switch phase {
