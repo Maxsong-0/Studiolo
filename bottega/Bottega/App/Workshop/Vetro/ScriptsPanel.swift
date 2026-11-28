@@ -73,11 +73,11 @@ struct ScriptsPanel: View {
         case .listed(let file, let scripts)? where scripts.isEmpty:
             note("\(file) lists no scripts.")
         case .listed(_, let scripts)?:
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) { ForEach(scripts) { row($0) } }
+            HugsUpTo(most: 260) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) { ForEach(scripts) { row($0) } }
+                }
             }
-            .frame(maxHeight: 260)
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -124,24 +124,24 @@ struct ScriptsPanel: View {
                 .fixedSize(horizontal: false, vertical: true)
             // An agent can put what matters lines below the first, out of the box: how long the command is stands next
             // to it, the scroll bar stays, and Run waits until all of it has been in view (security review, 2026-11-28).
-            ScrollView {
-                Text(verbatim: revealed.text)
-                    .font(.system(size: 11.5, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(8)
-                    .onGeometryChange(for: Double.self) { Double($0.size.height) } action: {
-                        review.measured(command: $0, of: script.command)
-                    }
-            }
-            .scrollIndicators(.visible)
-            .frame(maxHeight: 160)
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { review.measured(box: $0, of: script.command) }
-            .onScrollGeometryChange(for: [Double].self) { geometry in
-                [Double(geometry.contentOffset.y), Double(geometry.containerSize.height), Double(geometry.contentSize.height)]
-            } action: { _, scroll in
-                review.scrolled(offset: scroll[0], visible: scroll[1], content: scroll[2], of: script.command)
+            HugsUpTo(most: 160) {
+                ScrollView {
+                    Text(verbatim: revealed.text)
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(8)
+                        .onGeometryChange(for: Double.self) { Double($0.size.height) } action: {
+                            review.measured(command: $0, of: script.command)
+                        }
+                }
+                .scrollIndicators(.visible)
+                .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { review.measured(box: $0, of: script.command) }
+                .onScrollGeometryChange(for: [Double].self) { geometry in
+                    [Double(geometry.contentOffset.y), Double(geometry.containerSize.height), Double(geometry.contentSize.height)]
+                } action: { _, scroll in
+                    review.scrolled(offset: scroll[0], visible: scroll[1], content: scroll[2], of: script.command)
+                }
             }
             .background(look.surface, in: .rect(cornerRadius: 8, style: .continuous))
             .vetroEdge(in: RoundedRectangle(cornerRadius: 8, style: .continuous))

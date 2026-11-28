@@ -35,6 +35,7 @@ struct TerminalDrawer: View {
         let terminals = model.terminals
         let tabs = terminals.tabs(of: line)
         let selected = terminals.selected(in: line)
+        let height = TerminalRules.height(dragHeight ?? terminals.height, pane: pane)
         VStack(alignment: .leading, spacing: 0) {
             header(tabs: tabs, selected: selected)
             Text("An agent wrote in this directory. Tools that read its files on their own, like direnv and mise, will read what it wrote.")
@@ -52,7 +53,7 @@ struct TerminalDrawer: View {
             }
             .padding(EdgeInsets(top: 0, leading: 22, bottom: 12, trailing: 8))
         }
-        .frame(height: TerminalRules.height(dragHeight ?? terminals.height, pane: pane))
+        .frame(height: height)
         .frame(maxWidth: .infinity)
         .background(look.terminalFrost, in: Self.shape)
         .overlay {
@@ -61,12 +62,9 @@ struct TerminalDrawer: View {
                 LinearGradient(colors: [look.rim, .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
         }
         .overlay(alignment: .top) { edge }
-        .overlay(alignment: .topTrailing) {
+        .panelAbove(room: TerminalRules.roomAbove(height, pane: pane)) {
             if showsScripts, let place {
                 ScriptsPanel(line: line, place: place) { showsScripts = false }
-                    // Above the drawer, its bottom just over the drawer's top.
-                    .alignmentGuide(VerticalAlignment.top) { $0[.bottom] + 6 }
-                    .padding(.trailing, 8)
                     .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .bottomTrailing)))
             }
         }

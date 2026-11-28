@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		057295217BBCA739E5A8377C /* PanelAbove.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9FA91FC5540366B7B397DDC /* PanelAbove.swift */; };
 		0B67D6A26C8E61E6E0FEF270 /* WorkingPattern.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C55D34EA30FE6407FD4229 /* WorkingPattern.swift */; };
 		119343A2DE5BCEECB0282D38 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 4969B4B138919A07865EAD86 /* SwiftTerm */; };
 		12E8A9928ADBFF87B16AE019 /* StorageNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C59D7639E8BEC97111AE0EE /* StorageNames.swift */; };
@@ -39,6 +40,7 @@
 		C39B11301F904009EAE27984 /* ShortTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59116757751B255A51AAF370 /* ShortTime.swift */; };
 		CBAC2747F3BFE82546FC5D2E /* TerminalGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB7A796B5BF5945CA0BB0134 /* TerminalGuard.swift */; };
 		DC59B25B733A0B572FF608D0 /* ShortTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59116757751B255A51AAF370 /* ShortTime.swift */; };
+		E3A711EB0546D6B6B4290C88 /* PanelAbove.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9FA91FC5540366B7B397DDC /* PanelAbove.swift */; };
 		E8160B9ED002477369087C1D /* TerminalEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 067C71F58C573353D870ECF2 /* TerminalEnvironment.swift */; };
 		E91DEA5EBFF5359004D3D0EA /* ScriptApprovals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175CE5CF8C4444AF4F2E6D7C /* ScriptApprovals.swift */; };
 		F0111F3D400FB03891DE4975 /* WorkingPattern.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C55D34EA30FE6407FD4229 /* WorkingPattern.swift */; };
@@ -69,6 +71,7 @@
 		94AC777275C9FD701CA50DC8 /* TerminalLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalLook.swift; sourceTree = "<group>"; };
 		9C4BFC69FF9091BEE1FD0336 /* CommandReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandReview.swift; sourceTree = "<group>"; };
 		9CEFE377695509681A421595 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
+		A9FA91FC5540366B7B397DDC /* PanelAbove.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelAbove.swift; sourceTree = "<group>"; };
 		ADB8D5EDD0BA45DA23A00CBF /* Bottega.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bottega.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AFBF8BEC22DC876CAE2B6212 /* TRADEMARK.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = TRADEMARK.md; sourceTree = "<group>"; };
 		CB42095599B8291E050F000D /* CardsMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardsMotion.swift; sourceTree = "<group>"; };
@@ -149,6 +152,7 @@
 				9C4BFC69FF9091BEE1FD0336 /* CommandReview.swift */,
 				4268537DA130217180FC5774 /* FloatingTop.swift */,
 				5BB7A8061F74D2DCA2592D4A /* Look.swift */,
+				A9FA91FC5540366B7B397DDC /* PanelAbove.swift */,
 				E157F31790826D6D280C8B2A /* ProjectScripts.swift */,
 				175CE5CF8C4444AF4F2E6D7C /* ScriptApprovals.swift */,
 				59116757751B255A51AAF370 /* ShortTime.swift */,
@@ -294,6 +298,7 @@
 				B182490D55EAD48ED7D4D4E6 /* CommandReview.swift in Sources */,
 				31404D86B08A6A6C6A7DCF41 /* FloatingTop.swift in Sources */,
 				C11F34B12823D12011026894 /* Look.swift in Sources */,
+				057295217BBCA739E5A8377C /* PanelAbove.swift in Sources */,
 				8E6414FED8B3E8C7FDF4B24D /* ProjectScripts.swift in Sources */,
 				E91DEA5EBFF5359004D3D0EA /* ScriptApprovals.swift in Sources */,
 				C39B11301F904009EAE27984 /* ShortTime.swift in Sources */,
@@ -315,6 +320,7 @@
 				47FF105F8ABDF406EFE6267F /* CommandReview.swift in Sources */,
 				99A3B53EBAAB9A89502490C3 /* FloatingTop.swift in Sources */,
 				68992E6DF052739716D90C41 /* Look.swift in Sources */,
+				E3A711EB0546D6B6B4290C88 /* PanelAbove.swift in Sources */,
 				659D0B9E71D2D3AD9E8668B2 /* ProjectScripts.swift in Sources */,
 				A2C2EE5E537B1143D8088781 /* ScriptApprovals.swift in Sources */,
 				DC59B25B733A0B572FF608D0 /* ShortTime.swift in Sources */,

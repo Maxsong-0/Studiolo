@@ -108,6 +108,11 @@ enum TerminalRules {
     /// What the drawer leaves of the main pane: its header, enough of the page to read, and the gap under the drawer.
     static let leftForThePage = WindowMeasures.pageHeader + pageToRead + gapBelow
 
+    /// From the drawer's top up to the main pane's, which what stands over the page above the drawer has.
+    static func roomAbove(_ drawer: Double, pane: Double) -> Double {
+        max(0, pane - gapBelow - drawer)
+    }
+
     /// The height asked for, within what the drawer may be and what the pane has room for.
     static func height(_ asked: Double, pane: Double) -> Double {
         let room = max(heights.lowerBound, pane - leftForThePage)

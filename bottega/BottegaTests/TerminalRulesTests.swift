@@ -75,6 +75,13 @@ struct TerminalRulesTests {
         #expect(TerminalRules.height(500, pane: 402) == 140)
     }
 
+    /// Over the drawer and the gap under it; a pane with no height yet (before its first layout) has none.
+    @Test func roomAboveTheDrawer() {
+        #expect(TerminalRules.roomAbove(200, pane: 840) == 630)
+        #expect(TerminalRules.roomAbove(200, pane: 210) == 0)
+        #expect(TerminalRules.roomAbove(140, pane: 0) == 0)
+    }
+
     @Test func newTabsTakeTheLowestNumberFree() {
         #expect(TerminalRules.newTitle(among: []) == "Terminal 1")
         #expect(TerminalRules.newTitle(among: ["Terminal 1"]) == "Terminal 2")
