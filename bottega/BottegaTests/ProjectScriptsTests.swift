@@ -83,6 +83,16 @@ struct ProjectScriptsTests {
         #expect(WorktreeScripts.read(in: folder.path) == .unreadable(file: "bottega.json", .notAPlainFile))
     }
 
+    @Test func aPipeByThatNameIsNotAFileAndDoesNotFallBackToTheOtherFile() throws {
+        // A named pipe opens and reads (as nothing, with no writer) the way a file does, unlike a folder: only its
+        // type says it is not a file. Waiting on one would also hang the app, which the non-blocking open prevents.
+        let folder = try Folder()
+        defer { folder.remove() }
+        try folder.write(#"{"scripts":[{"name":"Old","command":"old"}]}"#, to: "droppy-code.json")
+        #expect(mkfifo("\(folder.path)/bottega.json", 0o600) == 0)
+        #expect(WorktreeScripts.read(in: folder.path) == .unreadable(file: "bottega.json", .notAPlainFile))
+    }
+
     @Test func aHugeFileIsNotRead() throws {
         let folder = try Folder()
         defer { folder.remove() }
