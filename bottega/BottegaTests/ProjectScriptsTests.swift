@@ -1,0 +1,112 @@
+// Bottega, modified from Droppy Code. Droppy Code by Jordy Spruit (Droppy), https://getdroppycode.app. GNU AGPL v3 with additional terms, see LICENSE.
+import Foundation
+import Testing
+
+/// The scripts a worktree's own file lists (vault Bottega-6 D7). The file is the agent's to write, so it is read
+/// warily: only a plain file at the worktree's root, not through a link, not a huge one.
+struct ProjectScriptsTests {
+    // MARK: What a file says
+
+    @Test func theFileReadsAsTheUpstreamAppWroteIt() throws {
+        let data = Data(
+            #"""
+            {"scripts": [
+              {"name": "Test", "command": "npm test", "icon": "test"},
+              {"name": "Serve", "command": "npm run dev"},
+              {"name": "", "command": "nameless"},
+              {"name": "No command"},
+              {"command": "no name"},
+              {"name": "Test", "command": "a second Test"},
+              "not even an object"
+            ], "other": true}
+            """#.utf8)
+        #expect(
+            WorktreeScripts.parse(data) == [
+                .init(name: "Test", command: "npm test", icon: "test"),
+                .init(name: "Serve", command: "npm run dev", icon: nil),
+            ])
+    }
+
+    @Test func aFileWithNoScriptsListsNone() {
+        #expect(WorktreeScripts.parse(Data(#"{"name": "x"}"#.utf8)) == [])
+        #expect(WorktreeScripts.parse(Data(#"{"scripts": []}"#.utf8)) == [])
+    }
+
+    @Test func aFileThatDoesNotReadAsOneIsUnreadable() {
+        #expect(WorktreeScripts.parse(Data("not json".utf8)) == nil)
+        #expect(WorktreeScripts.parse(Data(#"["a list"]"#.utf8)) == nil)
+        #expect(WorktreeScripts.parse(Data(#"{"scripts": {"name": "x"}}"#.utf8)) == nil)
+        #expect(WorktreeScripts.parse(Data()) == nil)
+    }
+
+    // MARK: Which file, and how
+
+    @Test func bottegasFileComesFirst() throws {
+        let folder = try Folder()
+        defer { folder.remove() }
+        try folder.write(#"{"scripts":[{"name":"Old","command":"old"}]}"#, to: "droppy-code.json")
+        #expect(WorktreeScripts.read(in: folder.path) == .listed(file: "droppy-code.json", [.init(name: "Old", command: "old", icon: nil)]))
+        try folder.write(#"{"scripts":[{"name":"New","command":"new"}]}"#, to: "bottega.json")
+        #expect(WorktreeScripts.read(in: folder.path) == .listed(file: "bottega.json", [.init(name: "New", command: "new", icon: nil)]))
+    }
+
+    @Test func noFileListsNothing() throws {
+        let folder = try Folder()
+        defer { folder.remove() }
+        #expect(WorktreeScripts.read(in: folder.path) == .noFile)
+    }
+
+    @Test func aLinkIsNotFollowedAndDoesNotFallBackToTheOtherFile() throws {
+        let folder = try Folder()
+        defer { folder.remove() }
+        try folder.write(#"{"scripts":[{"name":"Far","command":"far"}]}"#, to: "elsewhere.json")
+        try folder.write(#"{"scripts":[{"name":"Old","command":"old"}]}"#, to: "droppy-code.json")
+        try FileManager.default.createSymbolicLink(atPath: "\(folder.path)/bottega.json", withDestinationPath: "\(folder.path)/elsewhere.json")
+        #expect(WorktreeScripts.read(in: folder.path) == .unreadable(file: "bottega.json", .notAPlainFile))
+    }
+
+    @Test func aFolderByThatNameIsNotAFile() throws {
+        let folder = try Folder()
+        defer { folder.remove() }
+        try FileManager.default.createDirectory(atPath: "\(folder.path)/bottega.json", withIntermediateDirectories: false)
+        #expect(WorktreeScripts.read(in: folder.path) == .unreadable(file: "bottega.json", .notAPlainFile))
+    }
+
+    @Test func aHugeFileIsNotRead() throws {
+        let folder = try Folder()
+        defer { folder.remove() }
+        let padding = String(repeating: " ", count: WorktreeScripts.largest)
+        try folder.write(#"{"scripts":[{"name":"Big","command":"big"}]}"# + padding, to: "bottega.json")
+        #expect(WorktreeScripts.read(in: folder.path) == .unreadable(file: "bottega.json", .tooBig))
+        try folder.write(#"{"scripts":[{"name":"Big","command":"big"}]}"#, to: "bottega.json")
+        #expect(WorktreeScripts.read(in: folder.path) == .listed(file: "bottega.json", [.init(name: "Big", command: "big", icon: nil)]))
+    }
+
+    @Test func aBrokenFileSaysSo() throws {
+        let folder = try Folder()
+        defer { folder.remove() }
+        try folder.write(#"{"scripts": [ {"name": "half"#, to: "bottega.json")
+        #expect(WorktreeScripts.read(in: folder.path) == .unreadable(file: "bottega.json", .notScripts))
+    }
+
+    @Test func aWorktreeThatIsNotThereSaysSo() {
+        #expect(WorktreeScripts.read(in: "/nowhere/\(UUID().uuidString)") == .noFile)
+    }
+}
+
+/// A folder of its own for one test.
+struct Folder {
+    let path: String
+
+    init() throws {
+        let made = FileManager.default.temporaryDirectory.appendingPathComponent("bottega-scripts-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: made, withIntermediateDirectories: true)
+        path = made.path
+    }
+
+    func write(_ text: String, to name: String) throws {
+        try Data(text.utf8).write(to: URL(fileURLWithPath: "\(path)/\(name)"))
+    }
+
+    func remove() { try? FileManager.default.removeItem(atPath: path) }
+}
