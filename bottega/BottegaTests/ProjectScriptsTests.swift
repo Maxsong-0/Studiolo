@@ -93,6 +93,31 @@ struct ProjectScriptsTests {
         #expect(WorktreeScripts.read(in: folder.path) == .unreadable(file: "bottega.json", .notAPlainFile))
     }
 
+    /// A file this app may not open is said to be one, not taken for a link or a folder (review F9). Nor does it fall
+    /// back to the other file.
+    @Test func aFileThatCannotBeOpenedSaysSo() throws {
+        let folder = try Folder()
+        defer { folder.remove() }
+        try folder.write(#"{"scripts":[{"name":"Old","command":"old"}]}"#, to: "droppy-code.json")
+        try folder.write(#"{"scripts":[{"name":"Shut","command":"shut"}]}"#, to: "bottega.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: "\(folder.path)/bottega.json")
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: "\(folder.path)/bottega.json") }
+        #expect(WorktreeScripts.read(in: folder.path) == .unreadable(file: "bottega.json", .cannotOpen))
+    }
+
+    /// The largest file read is exactly 256 KiB; a byte more is not read at all (review F11).
+    @Test func theLargestIsReadAndAByteMoreIsNot() throws {
+        let folder = try Folder()
+        defer { folder.remove() }
+        let body = #"{"scripts":[{"name":"Edge","command":"edge"}]}"#
+        let padding = String(repeating: " ", count: WorktreeScripts.largest - body.utf8.count)
+        try folder.write(body + padding, to: "bottega.json")
+        #expect(try FileManager.default.attributesOfItem(atPath: "\(folder.path)/bottega.json")[.size] as? Int == WorktreeScripts.largest)
+        #expect(WorktreeScripts.read(in: folder.path) == .listed(file: "bottega.json", [.init(name: "Edge", command: "edge", icon: nil)]))
+        try folder.write(body + padding + " ", to: "bottega.json")
+        #expect(WorktreeScripts.read(in: folder.path) == .unreadable(file: "bottega.json", .tooBig))
+    }
+
     @Test func aHugeFileIsNotRead() throws {
         let folder = try Folder()
         defer { folder.remove() }

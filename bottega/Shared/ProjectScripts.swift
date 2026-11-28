@@ -24,6 +24,8 @@ enum WorktreeScripts {
     enum Problem: Equatable, Sendable {
         /// A link, a folder, anything but a file of its own.
         case notAPlainFile
+        /// A file, but not one this app may open or read: its permissions, say (review F9).
+        case cannotOpen
         case tooBig
         /// Not a JSON object, or its `scripts` is not a list.
         case notScripts
@@ -85,14 +87,16 @@ enum WorktreeScripts {
     private static func contents(of path: String) -> Contents {
         let descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard descriptor >= 0 else {
-            if errno == ENOENT || errno == ENOTDIR { return .absent }
-            return .refused(.notAPlainFile)
+            let failure = errno
+            if failure == ENOENT || failure == ENOTDIR { return .absent }
+            // Denied is said as it is; anything else (a link, which O_NOFOLLOW will not open) is not a file to read.
+            return .refused(failure == EACCES || failure == EPERM ? .cannotOpen : .notAPlainFile)
         }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         var info = stat()
         guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return .refused(.notAPlainFile) }
         guard info.st_size <= largest else { return .refused(.tooBig) }
-        guard let data = try? handle.read(upToCount: largest + 1) ?? Data() else { return .refused(.notAPlainFile) }
+        guard let data = try? handle.read(upToCount: largest + 1) ?? Data() else { return .refused(.cannotOpen) }
         guard data.count <= largest else { return .refused(.tooBig) }
         return .read(data)
     }

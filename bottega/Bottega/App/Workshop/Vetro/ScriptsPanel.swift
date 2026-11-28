@@ -19,10 +19,8 @@ struct ScriptsPanel: View {
     @State private var asking: WorktreeScript?
     @State private var problem: String?
     @State private var hovered: String?
-    /// How tall the command is, and how tall its box: Run waits until all of it has been in view.
-    @State private var commandHeight = 0.0
-    @State private var boxHeight = 0.0
-    @State private var hasSeenTheEnd = false
+    /// Run waits until all of the command has been in view (`CommandReview`).
+    @State private var review = CommandReview()
 
     private static let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
 
@@ -48,7 +46,6 @@ struct ScriptsPanel: View {
             }
             #endif
         }
-        .onChange(of: asking) { hasSeenTheEnd = false }
     }
 
     // MARK: The list
@@ -126,20 +123,22 @@ struct ScriptsPanel: View {
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(8)
-                    .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { commandHeight = $0 }
+                    .onGeometryChange(for: Double.self) { Double($0.size.height) } action: {
+                        review.measured(command: $0, of: script.command)
+                    }
             }
             .scrollIndicators(.visible)
             .frame(maxHeight: 160)
             .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { boxHeight = $0 }
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.containerSize.height >= geometry.contentSize.height - 1
-            } action: { _, isAtTheEnd in
-                if isAtTheEnd { hasSeenTheEnd = true }
+            .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { review.measured(box: $0, of: script.command) }
+            .onScrollGeometryChange(for: [Double].self) { geometry in
+                [Double(geometry.contentOffset.y), Double(geometry.containerSize.height), Double(geometry.contentSize.height)]
+            } action: { _, scroll in
+                review.scrolled(offset: scroll[0], visible: scroll[1], content: scroll[2], of: script.command)
             }
             .background(look.surface, in: .rect(cornerRadius: 8))
             .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(look.line) }
-            Text(verbatim: WorktreeScripts.size(of: script.command) + (isAllSeen ? "" : " · scroll to its end to run it"))
+            Text(verbatim: WorktreeScripts.size(of: script.command) + (review.canRun(script.command) ? "" : " · scroll to its end to run it"))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             if revealed.hidden > 0 {
@@ -158,13 +157,10 @@ struct ScriptsPanel: View {
                 // No Return for it: Return typed into the terminal below must stay the terminal's.
                 Button("Run") { run(script) }
                     .buttonStyle(.glassProminent)
-                    .disabled(!isAllSeen)
+                    .disabled(!review.canRun(script.command))
             }
         }
     }
-
-    /// It fits in its box, or the box has been scrolled to its end.
-    private var isAllSeen: Bool { hasSeenTheEnd || (commandHeight > 0 && commandHeight <= boxHeight + 0.5) }
 
     static func hidden(_ count: Int) -> String {
         count == 1
@@ -209,6 +205,7 @@ struct ScriptsPanel: View {
     static func unreadable(_ file: String, _ why: WorktreeScripts.Problem) -> String {
         switch why {
         case .notAPlainFile: "\(file) is not a plain file (a link, or a folder), so it is not read."
+        case .cannotOpen: "\(file) could not be opened (its permissions, say), so it is not read."
         case .tooBig: "\(file) is larger than 256 KB, so it is not read."
         case .notScripts: "\(file) is not a list of scripts: it should be JSON with a \"scripts\" list."
         }

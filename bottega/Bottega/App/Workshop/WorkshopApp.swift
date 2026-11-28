@@ -70,7 +70,7 @@ struct WorkshopCommands: Commands {
             // The key the terminal had in Droppy Code.
             Button(model.terminalDrawer != nil ? "Hide Terminal" : "Show Terminal") { model.toggleTerminal() }
                 .keyboardShortcut("j", modifiers: .command)
-                .disabled(model.terminalPlace == nil)
+                .disabled(!model.canToggleTerminal)
         }
         CommandMenu("Go") {
             Button("Search…") { model.showsPalette.toggle() }

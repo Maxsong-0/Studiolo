@@ -9,7 +9,10 @@ struct TerminalDrawer: View {
     @Environment(WorkshopModel.self) private var model
     @Environment(Look.self) private var look
     let line: String
-    let place: Workplace
+    /// Where new tabs open; nil when none can now (a card back in the queue, say), with `why`. What the line still has
+    /// running is here either way.
+    let place: Workplace?
+    let why: String?
     /// The main pane's height, which the drawer leaves the page its share of.
     let pane: Double
 
@@ -59,7 +62,7 @@ struct TerminalDrawer: View {
         }
         .overlay(alignment: .top) { edge }
         .overlay(alignment: .topTrailing) {
-            if showsScripts {
+            if showsScripts, let place {
                 ScriptsPanel(line: line, place: place) { showsScripts = false }
                     // Above the drawer, its bottom just over the drawer's top.
                     .alignmentGuide(VerticalAlignment.top) { $0[.bottom] + 6 }
@@ -68,22 +71,25 @@ struct TerminalDrawer: View {
             }
         }
         .animation(.easeOut(duration: 0.16), value: showsScripts)
-        .padding(EdgeInsets(top: 0, leading: 10, bottom: 10, trailing: 10))
+        .padding(EdgeInsets(top: 0, leading: 10, bottom: TerminalRules.gapBelow, trailing: 10))
         .onChange(of: line) { showsScripts = false }
+        .onChange(of: place == nil) { if place == nil { showsScripts = false } }
     }
 
     // MARK: Header
 
     private func header(tabs: [LineTerminal], selected: LineTerminal?) -> some View {
-        HStack(spacing: 6) {
-            Text(verbatim: "Terminal · \(UntrustedText.line(place.name, limit: 48)) · this Mac only")
+        // Where the line works, or, with nowhere now, where the shell in front runs.
+        let shown = place ?? selected.map { Workplace(worktree: $0.worktree, gitDir: $0.gitDir) }
+        return HStack(spacing: 6) {
+            Text(verbatim: "Terminal · \(UntrustedText.line(shown?.name ?? "", limit: 48)) · this Mac only")
                 .font(.system(size: 10, design: .monospaced))
                 .textCase(.uppercase)
                 .tracking(0.5)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .help(Text(verbatim: UntrustedText.line(place.worktree, limit: 400)))
+                .help(Text(verbatim: UntrustedText.line(shown?.worktree ?? "", limit: 400)))
             // One plain shell needs no tab of its own; a second, or a script's, does.
             if tabs.count > 1 || tabs.contains(where: { $0.script != nil }) {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -100,26 +106,35 @@ struct TerminalDrawer: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            tool("play", help: "Run a script from this worktree", label: "Scripts", isOn: showsScripts) { showsScripts.toggle() }
-            tool("plus", help: "New terminal", label: "New terminal") { model.terminals.open(line, at: place) }
+            tool("play", help: why ?? "Run a script from this worktree", label: "Scripts", isOn: showsScripts, isEnabled: place != nil) {
+                if place != nil { showsScripts.toggle() }
+            }
+            tool("plus", help: why ?? "New terminal", label: "New terminal", isEnabled: place != nil) {
+                if let place { model.terminals.open(line, at: place) }
+            }
             tool("chevron.down", help: "Hide the terminal (⌘J)", label: "Hide terminal") { model.terminals.hide(line) }
         }
         .padding(EdgeInsets(top: 0, leading: 22, bottom: 0, trailing: 8))
         .frame(height: 34)
     }
 
-    private func tool(_ symbol: String, help: String, label: String, isOn: Bool = false, action: @escaping () -> Void) -> some View {
+    private func tool(
+        _ symbol: String, help: String, label: String, isOn: Bool = false, isEnabled: Bool = true, action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
                 .frame(width: 28, height: 28)
                 .background(isOn ? look.selection : .clear, in: .rect(cornerRadius: 8))
                 .contentShape(.rect(cornerRadius: 8))
+                // Dimmed rather than disabled, as the header's own button: the help says why.
+                .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)
         .help(help)
         .accessibilityLabel(label)
+        .accessibilityHint(isEnabled ? "" : help)
     }
 
     // MARK: Body
@@ -152,9 +167,10 @@ struct TerminalDrawer: View {
     private var noShell: some View {
         VStack(spacing: 8) {
             Text("No shell open for this line").font(.system(size: 12)).foregroundStyle(.secondary)
-            Button("New Shell") { model.terminals.open(line, at: place) }
+            Button("New Shell") { if let place { model.terminals.open(line, at: place) } }
                 .buttonStyle(.glass)
                 .controlSize(.small)
+                .disabled(place == nil)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

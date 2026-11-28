@@ -26,6 +26,9 @@ final class LineTerminal: Identifiable {
 
     @ObservationIgnored let view: LocalProcessTerminalView
     @ObservationIgnored private var bridge: Bridge?
+    /// Between the view and what the shell prints: no clipboard for it, links only to the web (`TerminalGuard`). The
+    /// view holds it weakly.
+    @ObservationIgnored private let outputGuard: TerminalGuard
     @ObservationIgnored private var applied: TerminalColors?
 
     init(line: String, worktree: String, gitDir: String, title: String, script: String?, command: String?) {
@@ -34,10 +37,15 @@ final class LineTerminal: Identifiable {
         self.gitDir = gitDir
         self.title = title
         self.script = script
-        view = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 640, height: 200))
+        let view = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 640, height: 200))
+        let outputGuard = TerminalGuard(passingOnTo: view)
+        self.view = view
+        self.outputGuard = outputGuard
         // SF Mono, as every bit of code in the window (Bottega-5).
         view.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
         view.optionAsMetaKey = true
+        // In place of the view itself, which SwiftTerm set (`LocalProcessTerminalView.setup`).
+        view.terminalDelegate = outputGuard
         let bridge = Bridge(terminal: self)
         self.bridge = bridge
         view.processDelegate = bridge

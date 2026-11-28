@@ -82,12 +82,69 @@ struct TerminalRulesTests {
         #expect(TerminalRules.newTitle(among: ["Terminal 1", "Terminal 3", "build"]) == "Terminal 2")
     }
 
-    @Test func aScriptKeepsToItsTab() {
-        #expect(TerminalRules.tab(forScript: "test", among: [nil, "build", "test"]) == 2)
-        #expect(TerminalRules.tab(forScript: "test", among: [nil, "build"]) == nil)
-        #expect(TerminalRules.tab(forScript: "test", among: []) == nil)
+    @Test func aScriptKeepsToItsTabWhereTheLineWorks() {
+        func tab(_ script: String?, _ worktree: String = "/w/a", _ gitDir: String = "/g/a") -> TerminalRules.TabPlace {
+            .init(script: script, worktree: worktree, gitDir: gitDir)
+        }
+        func find(_ name: String, among tabs: [TerminalRules.TabPlace]) -> Int? {
+            TerminalRules.tab(forScript: name, worktree: "/w/a", gitDir: "/g/a", among: tabs)
+        }
+        #expect(find("test", among: [tab(nil), tab("build"), tab("test")]) == 2)
+        #expect(find("test", among: [tab(nil), tab("build")]) == nil)
+        #expect(find("test", among: []) == nil)
         // A shell tab named like a script is not that script's.
-        #expect(TerminalRules.tab(forScript: "Terminal 1", among: [nil]) == nil)
+        #expect(find("Terminal 1", among: [tab(nil)]) == nil)
+        // Left in another worktree, or pinned to another git folder, it is not the one the user said yes to here (F13).
+        #expect(find("test", among: [tab("test", "/w/old")]) == nil)
+        #expect(find("test", among: [tab("test", "/w/a", "/g/old")]) == nil)
+        #expect(find("test", among: [tab("test", "/w/old"), tab("test")]) == 1)
+    }
+
+    // MARK: The button and the drawer
+
+    @Test func theDrawerOpensWhereTheLineWorks() {
+        let ready = TerminalRules.Availability.ready(worktree: "/w/a", gitDir: "/g/a")
+        let opened = TerminalRules.Drawer(worktree: "/w/a", gitDir: "/g/a", why: nil)
+        #expect(TerminalRules.drawer(ready, hasTabs: false) == opened)
+        #expect(TerminalRules.drawer(ready, hasTabs: true) == opened)
+        #expect(TerminalRules.button(ready, hasTabs: false, isShown: false) == .init(isEnabled: true, help: "Open a terminal in this line's worktree (⌘J)"))
+        #expect(TerminalRules.button(ready, hasTabs: true, isShown: true) == .init(isEnabled: true, help: "Hide the terminal (⌘J)"))
+    }
+
+    /// With nowhere to open one now, what still runs stays one press away; with nothing running, there is nothing to
+    /// put up, and the button says why (F8).
+    @Test func whatStillRunsStaysInReach() {
+        let away = TerminalRules.Availability.unavailable(TerminalRules.backInQueue)
+        #expect(TerminalRules.drawer(away, hasTabs: true) == .init(worktree: nil, gitDir: nil, why: TerminalRules.backInQueue))
+        #expect(TerminalRules.drawer(away, hasTabs: false) == nil)
+        #expect(TerminalRules.button(away, hasTabs: true, isShown: false) == .init(isEnabled: true, help: "\(TerminalRules.backInQueue) \(TerminalRules.stillRunning)"))
+        #expect(TerminalRules.button(away, hasTabs: false, isShown: false) == .init(isEnabled: false, help: TerminalRules.backInQueue))
+        // A line with no worktree of its own has no button, unless it has terminals still (state caught up after a reload).
+        #expect(TerminalRules.drawer(nil, hasTabs: true) == .init(worktree: nil, gitDir: nil, why: TerminalRules.noWorktreeNow))
+        #expect(TerminalRules.drawer(nil, hasTabs: false) == nil)
+        #expect(TerminalRules.button(nil, hasTabs: false, isShown: false) == nil)
+        #expect(TerminalRules.button(nil, hasTabs: true, isShown: true)?.isEnabled == true)
+    }
+
+    @Test func thePageKeepsItsHeaderAndSomeToRead() {
+        #expect(TerminalRules.leftForThePage == WindowMeasures.pageHeader + TerminalRules.pageToRead + TerminalRules.gapBelow)
+        #expect(WindowMeasures.pageHeader == 52)
+    }
+
+    // MARK: Links
+
+    /// A link in what a program printed opens only on the web (F12).
+    @Test func onlyWebLinksOpen() {
+        #expect(TerminalRules.linkToOpen("https://example.com/a?b=c")?.absoluteString == "https://example.com/a?b=c")
+        #expect(TerminalRules.linkToOpen("http://localhost:4317/") != nil)
+        #expect(TerminalRules.linkToOpen("HTTPS://EXAMPLE.COM") != nil)
+        #expect(TerminalRules.linkToOpen("file:///Applications/Calculator.app") == nil)
+        #expect(TerminalRules.linkToOpen("/Applications/Calculator.app") == nil)
+        #expect(TerminalRules.linkToOpen("x-apple.systempreferences:com.apple.preference.security") == nil)
+        #expect(TerminalRules.linkToOpen("vscode://file/etc/hosts") == nil)
+        #expect(TerminalRules.linkToOpen("javascript:alert(1)") == nil)
+        #expect(TerminalRules.linkToOpen("https://") == nil)
+        #expect(TerminalRules.linkToOpen("https:///path") == nil)
     }
 
     // MARK: When they end, and what is asked first
@@ -109,9 +166,22 @@ struct TerminalRulesTests {
 
     @Test func archivedLinesEnd() {
         let archived: Set<String> = ["line-2", "msg-9"]
-        #expect(TerminalRules.linesToEnd(["msg-9", "line-1", "line-2"], isArchived: archived.contains) == ["line-2", "msg-9"])
-        #expect(TerminalRules.linesToEnd(["line-1"], isArchived: archived.contains).isEmpty)
-        #expect(TerminalRules.linesToEnd([String](), isArchived: { _ in true }).isEmpty)
+        #expect(TerminalRules.linesToEnd(["msg-9", "line-1", "line-2"], isLive: true, isArchived: archived.contains) == ["line-2", "msg-9"])
+        #expect(TerminalRules.linesToEnd(["line-1"], isLive: true, isArchived: archived.contains).isEmpty)
+        #expect(TerminalRules.linesToEnd([String](), isLive: true, isArchived: { _ in true }).isEmpty)
+    }
+
+    /// Catching up after a reconnect goes through archives long since undone: nothing ends then (F2).
+    @Test func nothingEndsWhileCatchingUp() {
+        #expect(TerminalRules.linesToEnd(["line-2"], isLive: false, isArchived: { _ in true }).isEmpty)
+    }
+
+    /// Archiving asks first only with a command running; taking a line out of the archive never asks (F2).
+    @Test func archivingAsksFirstOnlyWithACommandRunning() {
+        #expect(TerminalRules.asksFirst(archiving: true, busy: 1))
+        #expect(TerminalRules.asksFirst(archiving: true, busy: 3))
+        #expect(!TerminalRules.asksFirst(archiving: true, busy: 0))
+        #expect(!TerminalRules.asksFirst(archiving: false, busy: 2))
     }
 
     @Test func asksBeforeEndingACommand() {

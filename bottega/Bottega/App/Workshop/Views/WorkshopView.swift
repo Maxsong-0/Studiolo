@@ -91,7 +91,7 @@ struct MainPane: View {
             }
             .animation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.36), value: model.showsInspector)
             if let drawer = model.terminalDrawer {
-                TerminalDrawer(line: drawer.line, place: drawer.place, pane: height)
+                TerminalDrawer(line: drawer.line, place: drawer.place, why: drawer.why, pane: height)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -135,7 +135,7 @@ private struct PageHeader: View {
             tools
         }
         .padding(.horizontal, 14)
-        .frame(height: 52)
+        .frame(height: WindowMeasures.pageHeader)
         .navigationTitle(PageView.title(model))
     }
 
@@ -179,8 +179,12 @@ private struct PageHeader: View {
             .buttonStyle(.plain)
             .help(model.showsInspector ? "Hide the panel" : "Show the panel")
             .accessibilityLabel(model.showsInspector ? "Hide the panel" : "Show the panel")
-            if let id = model.page.line, let availability = model.terminalAvailability(of: id) {
-                TerminalButton(line: id, availability: availability)
+            if let id = model.page.line,
+               let button = TerminalRules.button(
+                   model.terminalAvailability(of: id), hasTabs: !model.terminals.tabs(of: id).isEmpty,
+                   isShown: model.terminals.isShown(id))
+            {
+                TerminalButton(line: id, button: button)
             }
         }
         .padding(3)
@@ -190,29 +194,29 @@ private struct PageHeader: View {
 }
 
 /// Puts the line's terminal up or away (⌘J). Greyed, with the reason in its help, when the line has a worktree but
-/// its terminal cannot open.
+/// its terminal cannot open and none still runs (`TerminalRules.button`).
 private struct TerminalButton: View {
     @Environment(WorkshopModel.self) private var model
     @Environment(Look.self) private var look
     let line: String
-    let availability: TerminalRules.Availability
+    let button: TerminalRules.Button
 
     var body: some View {
         let isShown = model.terminals.isShown(line)
-        let why: String? = if case .unavailable(let reason) = availability { reason } else { nil }
         Button { model.toggleTerminal() } label: {
             Image(systemName: "apple.terminal")
                 .font(.system(size: 13))
                 .frame(width: 28, height: 28)
-                .background(isShown && why == nil ? look.selection : .clear, in: .circle)
+                .background(isShown && button.isEnabled ? look.selection : .clear, in: .circle)
                 .contentShape(.circle)
                 // Dimmed rather than disabled: a disabled button shows no help, and the help says why.
-                .opacity(why == nil ? 1 : 0.4)
+                .opacity(button.isEnabled ? 1 : 0.4)
         }
         .buttonStyle(.plain)
-        .help(why ?? (isShown ? "Hide the terminal (⌘J)" : "Open a terminal in this line's worktree (⌘J)"))
-        .accessibilityLabel(isShown ? "Hide terminal" : "Show terminal")
-        .accessibilityHint(why ?? "")
+        .help(button.help)
+        // Read out as what it is when it does nothing, not as a button that would (review F6).
+        .accessibilityLabel(button.isEnabled ? (isShown ? "Hide terminal" : "Show terminal") : "Terminal unavailable")
+        .accessibilityHint(button.isEnabled ? "" : button.help)
     }
 }
 

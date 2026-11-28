@@ -34,8 +34,9 @@ struct WorkplaceTests {
         let state = try Fixtures.state()
         let place = Workplace(worktree: "/Users/max/lmas-lines/line-1", gitDir: "/Users/max/studio/.git/worktrees/line-1")
         #expect(state.workplace(of: try line("msg-13", in: state)) == .at(place))
-        // A letter LMAS wrote to the line's agent starts a line of its own: the agent still works in the same place.
-        #expect(state.workplace(of: try line("msg-14", in: state)) == .at(place))
+        // A letter LMAS wrote to the line's agent starts a line of its own, between LMAS and the agent: not the user's
+        // line to it, so no terminal (completion criterion 1; review F1).
+        #expect(state.workplace(of: try line("msg-14", in: state)) == .none)
         #expect(place.name == "line-1")
     }
 
@@ -64,8 +65,8 @@ struct WorkplaceTests {
                 gitDir: nil, freshStart: nil, task: "t-old", atMs: 1))
         let state = try state(
             [started, letter("t-old", from: "dispatcher", to: "coder-old")],
-            [letter("m-30", from: Session.coordinator, to: "coder-old")])
-        // By the card's task line, and by a letter to the card's agent.
+            [letter("m-30", from: "user", to: "coder-old")])
+        // By the card's task line, and by the user's letter to the card's agent.
         #expect(state.workplace(of: try line("t-old", in: state)) == .noGitFolder(worktree: "/wt/card-old"))
         #expect(state.workplace(of: try line("m-30", in: state)) == .noGitFolder(worktree: "/wt/card-old"))
     }
@@ -91,12 +92,18 @@ struct WorkplaceTests {
         #expect(state.workplace(of: try line("m-1", in: state)) == .at(.init(worktree: "/w/line-7", gitDir: "/g/line-7")))
     }
 
-    @Test func aLetterFromALineAgentCountsToo() throws {
+    @Test func lettersBetweenAgentsOrFromLMASHaveNone() throws {
+        // The line's agent asking another, and LMAS writing to the line's agent: lines between agents, which have no
+        // terminal even though the agent on them works in a worktree (completion criterion 1; review F1).
         let state = try state(
             [opened("line-7")],
             [.lineReady(.init(line: "line-7", worktree: "/w/line-7", gitDir: "/g/line-7", branch: "lmas/line-7", base: "b", atMs: 2))],
-            [letter("m-2", from: "line-7", to: "reviewer-1", kind: "question")])
-        #expect(state.workplace(of: try line("m-2", in: state)) == .at(.init(worktree: "/w/line-7", gitDir: "/g/line-7")))
+            [letter("m-2", from: "line-7", to: "reviewer-1", kind: "question"), letter("m-4", from: "reviewer-1", to: "line-7")],
+            [letter("m-5", from: Session.coordinator, to: "line-7", kind: "notification")])
+        #expect(state.kind(of: try line("m-2", in: state)) == .agents)
+        #expect(state.workplace(of: try line("m-2", in: state)) == .none)
+        #expect(state.workplace(of: try line("m-4", in: state)) == .none)
+        #expect(state.workplace(of: try line("m-5", in: state)) == .none)
     }
 
     @Test func betweenAgentsWithNoWorktreeHasNone() throws {
@@ -104,8 +111,9 @@ struct WorkplaceTests {
         #expect(state.workplace(of: try line("m-3", in: state)) == .none)
     }
 
-    @Test func aCardsWorkerCountsLikeItsTask() throws {
-        // A reminder LMAS sends the card's agent starts its own line; the agent works where the card does.
+    @Test func theUsersLetterToACardsWorkerCountsLikeItsTask() throws {
+        // The user writing to the card's agent starts a line of theirs to it; the agent works where the card does. A
+        // reminder LMAS sends the same agent is a line between LMAS and it, with none (review F1).
         let state = try Fixtures.state()
         guard let card = state.cards["card-2"], let worker = card.work?.worker else {
             Issue.record("card-2 has started")
@@ -113,10 +121,14 @@ struct WorkplaceTests {
         }
         var built = state
         let next = built.through + 1
-        try built.apply(Record(seq: next, through: next, events: [letter("m-9", from: Session.coordinator, to: worker)]))
+        try built.apply(
+            Record(
+                seq: next, through: next,
+                events: [letter("m-9", from: "user", to: worker), letter("m-10", from: Session.coordinator, to: worker)]))
         #expect(
             built.workplace(of: try line("m-9", in: built))
                 == .at(.init(worktree: "/Users/max/wt/card-2", gitDir: "/Users/max/app/.git/worktrees/card-2")))
+        #expect(built.workplace(of: try line("m-10", in: built)) == .none)
     }
 
     @Test func aWorkerOnTwoCardsWorksWhereItStartedLast() throws {
@@ -128,9 +140,30 @@ struct WorkplaceTests {
                     gitDir: "/git/\(card)", freshStart: nil, task: "t-\(card)", atMs: at))
         }
         let state = try state(
-            [started("card-a", at: 2), started("card-b", at: 1)], [letter("m-20", from: Session.coordinator, to: "coder-x")])
+            [started("card-a", at: 2), started("card-b", at: 1)], [letter("m-20", from: "user", to: "coder-x")])
         #expect(
             state.workplace(of: try line("m-20", in: state)) == .at(.init(worktree: "/wt/card-a", gitDir: "/git/card-a")))
+    }
+
+    @Test func aCardBackInTheQueueHasNoneUntilItStartsAgain() throws {
+        // Requeued, the card keeps its worktree but nobody works in it; its line does not fall back to where the same
+        // agent works on another card (review F8). Started again, it is in the same worktree with a new task.
+        func started(_ card: String, task: String, at: UInt64) -> Event {
+            .cardStarted(
+                .init(
+                    card: card, worker: "coder-y", worktree: "/wt/\(card)", branch: "lmas/\(card)", base: "b",
+                    gitDir: "/git/\(card)", freshStart: nil, task: task, atMs: at))
+        }
+        let requeued = Event.cardRequeued(.init(card: "card-a", action: "rework", why: Why(code: "review", text: "x"), atMs: 3))
+        var built = try state(
+            [started("card-a", task: "t-a", at: 1), letter("t-a", from: "dispatcher", to: "coder-y")],
+            [started("card-b", task: "t-b", at: 2), letter("t-b", from: "dispatcher", to: "coder-y")],
+            [requeued])
+        #expect(built.workplace(of: try line("t-a", in: built)) == .backInQueue)
+        #expect(built.workplace(of: try line("t-b", in: built)) == .at(.init(worktree: "/wt/card-b", gitDir: "/git/card-b")))
+        let next = built.through + 1
+        try built.apply(Record(seq: next, through: next, events: [started("card-a", task: "t-a2", at: 4)]))
+        #expect(built.workplace(of: try line("t-a", in: built)) == .at(.init(worktree: "/wt/card-a", gitDir: "/git/card-a")))
     }
 
     @Test func theNameIsTheFoldersOwn() {

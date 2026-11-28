@@ -19,6 +19,10 @@ enum TerminalRules {
         "LMAS did not say where this card's git folder is, so git in a terminal could not be kept to it. Cards from before it said so have no terminal."
     static let notHere = "The worktree is not on this Mac any more."
     static let noGitHere = "The worktree's git folder is not on this Mac any more."
+    static let backInQueue = "The card is back in the queue. Its worktree is kept, and a terminal opens there again once it starts."
+    /// A line with terminals still running and, now, nowhere to open another.
+    static let noWorktreeNow = "This line has no worktree now."
+    static let stillRunning = "Its terminals still run: ⌘J shows them."
 
     static func couldNotSetUp(_ why: String) -> String { "The line's worktree could not be set up: \(why)" }
 
@@ -28,6 +32,38 @@ enum TerminalRules {
         guard isFolder(worktree) else { return .unavailable(notHere) }
         guard isFolder(gitDir) else { return .unavailable(noGitHere) }
         return .ready(worktree: worktree, gitDir: gitDir)
+    }
+
+    /// The open line's drawer: where a new tab opens, or, when none can now, why; what it has still running is in it
+    /// either way, so a terminal is never left running out of sight (review F8). nil: no drawer to put up.
+    struct Drawer: Equatable, Sendable {
+        let worktree: String?
+        let gitDir: String?
+        let why: String?
+    }
+
+    static func drawer(_ availability: Availability?, hasTabs: Bool) -> Drawer? {
+        switch availability {
+        case .ready(let worktree, let gitDir)?: Drawer(worktree: worktree, gitDir: gitDir, why: nil)
+        case .unavailable(let why)?: hasTabs ? Drawer(worktree: nil, gitDir: nil, why: why) : nil
+        case nil: hasTabs ? Drawer(worktree: nil, gitDir: nil, why: noWorktreeNow) : nil
+        }
+    }
+
+    /// The header's terminal button: there for a line with a worktree, or with terminals still running; pressed, it
+    /// does something only when there is a drawer to put up. Its help says what, or why not.
+    struct Button: Equatable, Sendable {
+        let isEnabled: Bool
+        let help: String
+    }
+
+    static func button(_ availability: Availability?, hasTabs: Bool, isShown: Bool) -> Button? {
+        guard let drawer = drawer(availability, hasTabs: hasTabs) else {
+            guard case .unavailable(let why)? = availability else { return nil }
+            return Button(isEnabled: false, help: why)
+        }
+        if let why = drawer.why { return Button(isEnabled: true, help: "\(why) \(stillRunning)") }
+        return Button(isEnabled: true, help: isShown ? "Hide the terminal (⌘J)" : "Open a terminal in this line's worktree (⌘J)")
     }
 
     /// A folder at a full path, itself and not a link to one: a link in its place would open the terminal wherever
@@ -42,8 +78,12 @@ enum TerminalRules {
 
     static let heights: ClosedRange<Double> = 140...560
     static let startingHeight = 200.0
+    /// Between the drawer and the main pane's bottom edge.
+    static let gapBelow = 10.0
+    /// Of the page above the drawer, at the least: enough to read.
+    static let pageToRead = 200.0
     /// What the drawer leaves of the main pane: its header, enough of the page to read, and the gap under the drawer.
-    static let leftForThePage = 52.0 + 200 + 10
+    static let leftForThePage = WindowMeasures.pageHeader + pageToRead + gapBelow
 
     /// The height asked for, within what the drawer may be and what the pane has room for.
     static func height(_ asked: Double, pane: Double) -> Double {
@@ -59,9 +99,26 @@ enum TerminalRules {
         return "Terminal \(number)"
     }
 
-    /// The tab a script ran in, while it is open: running it again starts it over there.
-    static func tab(forScript name: String, among scripts: [String?]) -> Int? {
-        scripts.firstIndex { $0 == name }
+    /// A tab as the rules see it: the script it was opened for, and where it runs.
+    struct TabPlace: Equatable, Sendable {
+        let script: String?
+        let worktree: String
+        let gitDir: String
+    }
+
+    /// The tab a script ran in, while it is open and where the line works now: running it again starts it over there.
+    /// One left in another worktree is not it: the command the user said yes to there is for here (review F13).
+    static func tab(forScript name: String, worktree: String, gitDir: String, among tabs: [TabPlace]) -> Int? {
+        tabs.firstIndex { $0.script == name && $0.worktree == worktree && $0.gitDir == gitDir }
+    }
+
+    /// A link a program printed, clicked: opened only on the web, http or https to a host. The output can be any file
+    /// an agent wrote, so a link to a file, an app or its own scheme is not followed (review F12).
+    static func linkToOpen(_ link: String) -> URL? {
+        guard let url = URL(string: link), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = url.host(), !host.isEmpty
+        else { return nil }
+        return url
     }
 
     // MARK: When they end, and what is asked first
@@ -72,9 +129,16 @@ enum TerminalRules {
         isRunning && !foregroundIsTheShell()
     }
 
-    /// The lines whose terminals end: those LMAS says are archived now, from here or from anywhere else.
-    static func linesToEnd(_ lines: some Sequence<String>, isArchived: (String) -> Bool) -> [String] {
-        lines.filter(isArchived).sorted()
+    /// The lines whose terminals end: those LMAS says are archived now, from here or from anywhere else. Only once
+    /// events are how things are: catching up after a reconnect goes through archives long since undone.
+    static func linesToEnd(_ lines: some Sequence<String>, isLive: Bool, isArchived: (String) -> Bool) -> [String] {
+        guard isLive else { return [] }
+        return lines.filter(isArchived).sorted()
+    }
+
+    /// Archiving a line asks first while a command runs in one of its terminals (`archiveQuestion`).
+    static func asksFirst(archiving: Bool, busy: Int) -> Bool {
+        archiving && archiveQuestion(busy: busy) != nil
     }
 
     static func quitQuestion(busy: Int) -> String? {

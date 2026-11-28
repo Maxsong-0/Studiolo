@@ -8,11 +8,13 @@
 
 /* Begin PBXBuildFile section */
 		0B67D6A26C8E61E6E0FEF270 /* WorkingPattern.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C55D34EA30FE6407FD4229 /* WorkingPattern.swift */; };
+		119343A2DE5BCEECB0282D38 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 4969B4B138919A07865EAD86 /* SwiftTerm */; };
 		12E8A9928ADBFF87B16AE019 /* StorageNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C59D7639E8BEC97111AE0EE /* StorageNames.swift */; };
 		2EFF52C6C96C2EDE59A322F2 /* CardsMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB42095599B8291E050F000D /* CardsMotion.swift */; };
 		31404D86B08A6A6C6A7DCF41 /* FloatingTop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4268537DA130217180FC5774 /* FloatingTop.swift */; };
 		39F434B75E2657E206B94097 /* TerminalEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 067C71F58C573353D870ECF2 /* TerminalEnvironment.swift */; };
 		3E7599EBB48769668650E0F3 /* SidePane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FDF5BC1D31B89C010384075 /* SidePane.swift */; };
+		47FF105F8ABDF406EFE6267F /* CommandReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C4BFC69FF9091BEE1FD0336 /* CommandReview.swift */; };
 		659D0B9E71D2D3AD9E8668B2 /* ProjectScripts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E157F31790826D6D280C8B2A /* ProjectScripts.swift */; };
 		65C134EF84B42936D0EAE11B /* BottegaKit in Frameworks */ = {isa = PBXBuildFile; productRef = 81052D4EA631240179AE0E30 /* BottegaKit */; };
 		67975FD65086058D3A16B33C /* TRADEMARK.md in Resources */ = {isa = PBXBuildFile; fileRef = AFBF8BEC22DC876CAE2B6212 /* TRADEMARK.md */; };
@@ -22,6 +24,7 @@
 		6E960A2B8E13C620FA2987F0 /* THIRD_PARTY_NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = 8C68422EF6B40DED38B755AF /* THIRD_PARTY_NOTICES.md */; };
 		707432DBE9DB9201AE11CAFB /* CardsMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB42095599B8291E050F000D /* CardsMotion.swift */; };
 		74CDB3275B2F0DE5C1B5A959 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 9CEFE377695509681A421595 /* LICENSE */; };
+		8897B97C27126F81F9EF01A9 /* TerminalGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB7A796B5BF5945CA0BB0134 /* TerminalGuard.swift */; };
 		8DF941CDB20FA9DDFC04FD3A /* TerminalRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F3244F58987BC02FC65FC2A /* TerminalRules.swift */; };
 		8E6414FED8B3E8C7FDF4B24D /* ProjectScripts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E157F31790826D6D280C8B2A /* ProjectScripts.swift */; };
 		99A3B53EBAAB9A89502490C3 /* FloatingTop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4268537DA130217180FC5774 /* FloatingTop.swift */; };
@@ -29,10 +32,12 @@
 		A2C2EE5E537B1143D8088781 /* ScriptApprovals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175CE5CF8C4444AF4F2E6D7C /* ScriptApprovals.swift */; };
 		A8C2AD5D06368C95C5AD76A0 /* SidePane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FDF5BC1D31B89C010384075 /* SidePane.swift */; };
 		AC1653A05AD0DBA6E29F8399 /* StorageNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C59D7639E8BEC97111AE0EE /* StorageNames.swift */; };
+		B182490D55EAD48ED7D4D4E6 /* CommandReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C4BFC69FF9091BEE1FD0336 /* CommandReview.swift */; };
 		BAD1D11479AE36CAB510B836 /* BottegaLink in Frameworks */ = {isa = PBXBuildFile; productRef = 7463EE17536B9998B2A93CCD /* BottegaLink */; };
 		BC9B57C9464B23D82F3A69EE /* TerminalLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94AC777275C9FD701CA50DC8 /* TerminalLook.swift */; };
 		C11F34B12823D12011026894 /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BB7A8061F74D2DCA2592D4A /* Look.swift */; };
 		C39B11301F904009EAE27984 /* ShortTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59116757751B255A51AAF370 /* ShortTime.swift */; };
+		CBAC2747F3BFE82546FC5D2E /* TerminalGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB7A796B5BF5945CA0BB0134 /* TerminalGuard.swift */; };
 		DC59B25B733A0B572FF608D0 /* ShortTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59116757751B255A51AAF370 /* ShortTime.swift */; };
 		E8160B9ED002477369087C1D /* TerminalEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 067C71F58C573353D870ECF2 /* TerminalEnvironment.swift */; };
 		E91DEA5EBFF5359004D3D0EA /* ScriptApprovals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175CE5CF8C4444AF4F2E6D7C /* ScriptApprovals.swift */; };
@@ -62,12 +67,14 @@
 		8C68422EF6B40DED38B755AF /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
 		8F3244F58987BC02FC65FC2A /* TerminalRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalRules.swift; sourceTree = "<group>"; };
 		94AC777275C9FD701CA50DC8 /* TerminalLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalLook.swift; sourceTree = "<group>"; };
+		9C4BFC69FF9091BEE1FD0336 /* CommandReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandReview.swift; sourceTree = "<group>"; };
 		9CEFE377695509681A421595 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
 		ADB8D5EDD0BA45DA23A00CBF /* Bottega.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bottega.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AFBF8BEC22DC876CAE2B6212 /* TRADEMARK.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = TRADEMARK.md; sourceTree = "<group>"; };
 		CB42095599B8291E050F000D /* CardsMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardsMotion.swift; sourceTree = "<group>"; };
 		D8C55D34EA30FE6407FD4229 /* WorkingPattern.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingPattern.swift; sourceTree = "<group>"; };
 		E157F31790826D6D280C8B2A /* ProjectScripts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectScripts.swift; sourceTree = "<group>"; };
+		FB7A796B5BF5945CA0BB0134 /* TerminalGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalGuard.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -102,6 +109,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7C05E1389EF20AA2CB38543F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				119343A2DE5BCEECB0282D38 /* SwiftTerm in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -131,6 +146,7 @@
 			isa = PBXGroup;
 			children = (
 				CB42095599B8291E050F000D /* CardsMotion.swift */,
+				9C4BFC69FF9091BEE1FD0336 /* CommandReview.swift */,
 				4268537DA130217180FC5774 /* FloatingTop.swift */,
 				5BB7A8061F74D2DCA2592D4A /* Look.swift */,
 				E157F31790826D6D280C8B2A /* ProjectScripts.swift */,
@@ -139,6 +155,7 @@
 				4FDF5BC1D31B89C010384075 /* SidePane.swift */,
 				4C59D7639E8BEC97111AE0EE /* StorageNames.swift */,
 				067C71F58C573353D870ECF2 /* TerminalEnvironment.swift */,
+				FB7A796B5BF5945CA0BB0134 /* TerminalGuard.swift */,
 				94AC777275C9FD701CA50DC8 /* TerminalLook.swift */,
 				8F3244F58987BC02FC65FC2A /* TerminalRules.swift */,
 				D8C55D34EA30FE6407FD4229 /* WorkingPattern.swift */,
@@ -189,6 +206,7 @@
 			buildPhases = (
 				FD6830A3F361745B51F25F94 /* Sources */,
 				3D300CD2D75767A8701AF65D /* Resources */,
+				7C05E1389EF20AA2CB38543F /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -200,6 +218,7 @@
 			);
 			name = BottegaTests;
 			packageProductDependencies = (
+				4969B4B138919A07865EAD86 /* SwiftTerm */,
 			);
 			productName = BottegaTests;
 			productReference = 2B0321B5D75D36B0AE1BC37B /* BottegaTests.xctest */;
@@ -272,6 +291,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				707432DBE9DB9201AE11CAFB /* CardsMotion.swift in Sources */,
+				B182490D55EAD48ED7D4D4E6 /* CommandReview.swift in Sources */,
 				31404D86B08A6A6C6A7DCF41 /* FloatingTop.swift in Sources */,
 				C11F34B12823D12011026894 /* Look.swift in Sources */,
 				8E6414FED8B3E8C7FDF4B24D /* ProjectScripts.swift in Sources */,
@@ -280,6 +300,7 @@
 				A8C2AD5D06368C95C5AD76A0 /* SidePane.swift in Sources */,
 				12E8A9928ADBFF87B16AE019 /* StorageNames.swift in Sources */,
 				E8160B9ED002477369087C1D /* TerminalEnvironment.swift in Sources */,
+				8897B97C27126F81F9EF01A9 /* TerminalGuard.swift in Sources */,
 				A15D9F8A54E9DCA08299FD6B /* TerminalLook.swift in Sources */,
 				6DB9915CAAC8895615092548 /* TerminalRules.swift in Sources */,
 				F0111F3D400FB03891DE4975 /* WorkingPattern.swift in Sources */,
@@ -291,6 +312,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				2EFF52C6C96C2EDE59A322F2 /* CardsMotion.swift in Sources */,
+				47FF105F8ABDF406EFE6267F /* CommandReview.swift in Sources */,
 				99A3B53EBAAB9A89502490C3 /* FloatingTop.swift in Sources */,
 				68992E6DF052739716D90C41 /* Look.swift in Sources */,
 				659D0B9E71D2D3AD9E8668B2 /* ProjectScripts.swift in Sources */,
@@ -299,6 +321,7 @@
 				3E7599EBB48769668650E0F3 /* SidePane.swift in Sources */,
 				AC1653A05AD0DBA6E29F8399 /* StorageNames.swift in Sources */,
 				39F434B75E2657E206B94097 /* TerminalEnvironment.swift in Sources */,
+				CBAC2747F3BFE82546FC5D2E /* TerminalGuard.swift in Sources */,
 				BC9B57C9464B23D82F3A69EE /* TerminalLook.swift in Sources */,
 				8DF941CDB20FA9DDFC04FD3A /* TerminalRules.swift in Sources */,
 				0B67D6A26C8E61E6E0FEF270 /* WorkingPattern.swift in Sources */,
@@ -584,6 +607,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		4969B4B138919A07865EAD86 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 917F5E868D93000B604D20C7 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
 		7463EE17536B9998B2A93CCD /* BottegaLink */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BottegaLink;

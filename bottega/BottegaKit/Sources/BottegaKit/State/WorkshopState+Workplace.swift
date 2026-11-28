@@ -23,7 +23,8 @@ public struct Workplace: Equatable, Sendable {
 /// Whether a line has a worktree to open a terminal in, and if not, why not.
 public enum WorkplaceAnswer: Equatable, Sendable {
     case at(Workplace)
-    /// Nobody on it works in a worktree: the dispatcher, the Planner, letters between agents with no card.
+    /// Not the user's own line to an agent, nor a card's: the dispatcher's, the Planner's, letters between agents and
+    /// those LMAS writes to one.
     case none
     /// A direct line LMAS is still setting up.
     case settingUp
@@ -31,24 +32,27 @@ public enum WorkplaceAnswer: Equatable, Sendable {
     case failed(Why)
     /// A card that started before LMAS said where its worktree's git folder is: git cannot be pinned there.
     case noGitFolder(worktree: String)
+    /// A card back in the queue: its worktree is kept and comes back when it starts again, but nobody works in it now.
+    case backInQueue
 }
 
 extension WorkshopState {
-    /// The card the line carries comes first; otherwise the direct line, or the card, whose agent the line's first
-    /// letter went to or came from.
+    /// A card's line: where the card works. Otherwise only the user's own line to an agent (Bottega-6 D7: direct lines
+    /// and task cards): where the direct line, or the card, of the agent it went to works.
     public func workplace(of thread: Line) -> WorkplaceAnswer {
-        if let card = cardsByTask[thread.id].flatMap({ cards[$0] }), let work = card.work {
+        if let card = cardsByTask[thread.id].flatMap({ cards[$0] }) {
+            // Never another card of the same agent's while this one waits.
+            guard let work = card.work else { return .backInQueue }
             return Self.workplace(of: work)
         }
-        guard let first = thread.messages.first.flatMap({ messages[$0] }) else { return .none }
-        for session in [first.to, first.from] {
-            if let line = directLines[session] {
-                if let place = line.place { return .at(Workplace(worktree: place.worktree, gitDir: place.gitDir)) }
-                if let failure = line.failure { return .failed(failure.why) }
-                return .settingUp
-            }
-            if let work = cardWork(of: session) { return Self.workplace(of: work) }
+        // Letters between agents, and those LMAS writes to one, are no line of the user's to an agent (review F1).
+        guard kind(of: thread) == .direct, let first = thread.messages.first.flatMap({ messages[$0] }) else { return .none }
+        if let line = directLines[first.to] {
+            if let place = line.place { return .at(Workplace(worktree: place.worktree, gitDir: place.gitDir)) }
+            if let failure = line.failure { return .failed(failure.why) }
+            return .settingUp
         }
+        if let work = cardWork(of: first.to) { return Self.workplace(of: work) }
         return .none
     }
 

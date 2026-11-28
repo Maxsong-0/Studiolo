@@ -40,14 +40,19 @@ final class LineTerminals {
 
     func isShown(_ line: String) -> Bool { shown.contains(line) }
 
-    /// Up with a shell in it the first time; put away with everything in it still running.
-    func toggle(_ line: String, at place: Workplace) {
+    /// Up with a shell in it the first time; put away with everything in it still running. With nowhere to open one
+    /// (`place` nil: a card back in the queue, say), up only with what the line still has running.
+    func toggle(_ line: String, at place: Workplace?) {
         if shown.contains(line) { hide(line) } else { show(line, at: place) }
     }
 
-    func show(_ line: String, at place: Workplace) {
-        shown.insert(line)
-        if let tab = selected(in: line) { wantsFocus = tab.id } else { open(line, at: place) }
+    func show(_ line: String, at place: Workplace?) {
+        if let tab = selected(in: line) {
+            shown.insert(line)
+            wantsFocus = tab.id
+        } else if let place {
+            open(line, at: place)
+        }
     }
 
     func hide(_ line: String) { shown.remove(line) }
@@ -100,8 +105,8 @@ final class LineTerminals {
     }
 
     /// LMAS says these lines are archived now, from this Mac or any other.
-    func endArchived(isArchived: (String) -> Bool) {
-        for line in TerminalRules.linesToEnd(Set(tabs.keys).union(shown), isArchived: isArchived) { end(line) }
+    func endArchived(isLive: Bool, isArchived: (String) -> Bool) {
+        for line in TerminalRules.linesToEnd(Set(tabs.keys).union(shown), isLive: isLive, isArchived: isArchived) { end(line) }
     }
 
     /// How many are running a command: the line's, or all of them.
@@ -128,10 +133,11 @@ final class LineTerminals {
         return outcome
     }
 
-    /// In its own tab: the one it ran in last, started over, or a new one.
+    /// In its own tab: the one it ran in last here, started over, or a new one.
     private func run(_ script: WorktreeScript, in line: String, at place: Workplace) {
         let list = tabs(of: line)
-        if let index = TerminalRules.tab(forScript: script.name, among: list.map { $0.script }) {
+        let places = list.map { TerminalRules.TabPlace(script: $0.script, worktree: $0.worktree, gitDir: $0.gitDir) }
+        if let index = TerminalRules.tab(forScript: script.name, worktree: place.worktree, gitDir: place.gitDir, among: places) {
             restart(list[index], command: script.command)
         } else {
             open(line, at: place, script: script)

@@ -77,6 +77,8 @@ enum WindowMeasures {
     /// The window is never narrower than this, whatever is shown in it, nor shorter than that.
     static let windowNarrowest = 860.0
     static let windowShortest = 520.0
+    /// The page's header, its title and its tools.
+    static let pageHeader = 52.0
 
     /// How narrow the window may get with these panes shown: room for each at its narrowest and the page at its
     /// own, so that nothing is ever pushed past the window's edge.
