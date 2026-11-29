@@ -1,6 +1,6 @@
 //! 每个会话的单向生命周期：创建、发布、关闭；两段清理都要确认完成。
 use super::pool::Limits;
-use rmcp::model::{RequestId, ServerJsonRpcMessage};
+use rmcp::model::{JsonRpcError, RequestId, ServerJsonRpcMessage};
 use rmcp::transport::streamable_http_server::session::SessionId;
 use std::{
     sync::{
@@ -34,6 +34,7 @@ pub(crate) struct Binding {
     cleanup_started: AtomicBool,
     initialize_id: OnceLock<RequestId>,
     initialize_answered: AtomicBool,
+    refusal: OnceLock<JsonRpcError>,
     work: Arc<tokio::sync::Semaphore>,
     pub(super) streams: super::streams::Streams,
 }
@@ -70,6 +71,7 @@ impl Binding {
             cleanup_started: AtomicBool::new(false),
             initialize_id: OnceLock::new(),
             initialize_answered: AtomicBool::new(false),
+            refusal: OnceLock::new(),
             streams: super::streams::Streams::default(),
         }
     }
@@ -148,6 +150,18 @@ impl Binding {
         !self.initialize_answered.load(Ordering::Acquire)
             && id.is_some()
             && id == self.initialize_id.get()
+    }
+
+    /// 留下处理器自己报的握手错误，由门禁照它应答（BUG-062）。只有代理转发真实应答时才调：
+    /// 会话被关时合成的「MCP 初始化已关闭」不是处理器的结论，不进这里。
+    pub(super) fn note_refusal(&self, answer: &ServerJsonRpcMessage) {
+        if let ServerJsonRpcMessage::Error(error) = answer {
+            let _ = self.refusal.set(error.clone());
+        }
+    }
+
+    pub(super) fn refusal(&self) -> Option<&JsonRpcError> {
+        self.refusal.get()
     }
 
     pub(super) fn initialize_answered(&self) {

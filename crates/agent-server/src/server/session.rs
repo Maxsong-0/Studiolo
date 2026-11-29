@@ -118,7 +118,14 @@ impl AgentSession {
                 .store
                 .register_instance(agent_type, &self.session_ref, &now())
         }
-        .map_err(|_| McpError::internal_error("实例注册失败", None))?;
+        // 确定的拒绝不能报成内部错误：握手时那是「稍后重试」的 503（BUG-062）。
+        .map_err(|error| match error {
+            SupplyError::InvalidParent => McpError::invalid_params("父实例无效", None),
+            SupplyError::IdentityUpgradeRequired => {
+                McpError::invalid_request("子实例需要先升级身份库", None)
+            }
+            _ => McpError::internal_error("实例注册失败", None),
+        })?;
         let actor = Actor::instance(&instance.agent_type, &instance.id);
         let registered = audit::instance_registered(actor, parent, registration)
             .map_err(|_| McpError::internal_error("审计事件构造失败", None))?;

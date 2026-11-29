@@ -1,10 +1,24 @@
-/// 内层收到请求后做的事：什么都不做、让会话结束、吊销类型令牌、两件同时发生。
+/// 内层收到请求后做的事：什么都不做、让会话结束、吊销类型令牌、两件同时发生，
+/// 或者像 rmcp 那样报内部错误（500，正文带会话号）、报内部错误的同时令牌被吊销。
 #[derive(Clone, Copy)]
 enum AfterDispatch {
     Nothing,
     EndSession,
     RevokeToken,
     RevokeTokenAndEndSession,
+    InnerFails,
+    RevokeTokenAndInnerFails,
+}
+
+/// rmcp 的内部错误：500，正文是它自己的措辞加会话号。
+fn inner_failure(binding: &super::Binding) -> axum::response::Response {
+    axum::response::IntoResponse::into_response((
+        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+        format!(
+            "Encounter an error when create stream: Session not found: {}",
+            binding.session.get().unwrap()
+        ),
+    ))
 }
 
 /// 门禁在请求交给内层之后还要复核一次会话。用自造的内层代替 rmcp，才能确定地让会话在交出之后、
@@ -44,8 +58,13 @@ async fn dispatch_then(
                                 revoke();
                                 binding.stop_worker();
                             }
+                            AfterDispatch::InnerFails => return inner_failure(&binding),
+                            AfterDispatch::RevokeTokenAndInnerFails => {
+                                revoke();
+                                return inner_failure(&binding);
+                            }
                         }
-                        "内层已处理"
+                        axum::response::IntoResponse::into_response("内层已处理")
                     }
                 }),
             )
@@ -145,4 +164,23 @@ async fn delete_skips_the_post_dispatch_check_because_it_closes_the_session_itse
     assert_eq!(status, 200);
     assert!(challenge.is_none());
     assert_eq!(body, "内层已处理");
+}
+
+#[tokio::test]
+async fn an_internal_sdk_error_never_reaches_the_client_with_its_session_id() {
+    // 会话在查完之后才结束时 rmcp 回 500 加会话号：按「结果未知」回 503，凭据被吊销的照旧先回 401（BUG-062）。
+    for method in [reqwest::Method::POST, reqwest::Method::GET, reqwest::Method::DELETE] {
+        let (status, challenge, body) = dispatch_then(method, AfterDispatch::InnerFails).await;
+        assert_eq!(status, 503);
+        assert!(challenge.is_none());
+        assert_eq!(body, "MCP 请求或会话不可用");
+    }
+    let (status, challenge, body) = dispatch_then(
+        reqwest::Method::POST,
+        AfterDispatch::RevokeTokenAndInnerFails,
+    )
+    .await;
+    assert_eq!(status, 401);
+    assert!(challenge.is_some());
+    assert_eq!(body, "MCP 请求或会话不可用");
 }

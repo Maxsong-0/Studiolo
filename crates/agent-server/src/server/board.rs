@@ -136,15 +136,17 @@ impl AgentSession {
                 return Err(McpError::invalid_request("会话身份已失效", None));
             }
             let current = self.grant_for(&grant.instance, "board")?;
-            self.allowed_project(&current, "board", project.as_str())?;
+            // 先比版本再看白名单：途中换了版本（收窄白名单也算）这份路牌就作废，重试能拿到新的，
+            // 所以是内部错误，不是确定的拒绝（握手时内部错误回 503，BUG-062）。
             if current.policy.as_ref().map(|p| &p.effective_hash)
                 != grant.policy.as_ref().map(|p| &p.effective_hash)
             {
-                return Err(McpError::invalid_request(
-                    "读取黑板期间策略变化，请重新握手",
+                return Err(McpError::internal_error(
+                    "读取黑板期间策略发布了新版本，本次拒绝供给，请重试",
                     None,
                 ));
             }
+            self.allowed_project(&current, "board", project.as_str())?;
             items.extend(
                 response
                     .as_array()

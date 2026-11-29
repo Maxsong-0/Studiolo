@@ -158,7 +158,8 @@
 | `session_invalid` | MCP 会话号查不到、已过期、已关闭，或属于别的类型或凭据 | HTTP 404，不带 `WWW-Authenticate`；客户端不带会话号重新 initialize（见 [MCP 会话边界](../m3/mcp-session-boundaries.md)） |
 | `session_required` | GET／DELETE 不带会话号 | HTTP 400 |
 | `server_stopping` | 收到 SIGTERM／SIGINT 之后到达的新会话、新请求、新 GET 流（MCP 与 `/read/*` 同样） | HTTP 503；MCP 的 DELETE 照常；已进门的请求照常做完（§9） |
-| `budget_exceeded` | 路牌超 8000 token | initialize 失败，JSON-RPC 错误含实际 token 数 |
+| `budget_exceeded` | 路牌超 8000 token | initialize 失败，JSON-RPC 错误 `-32010` 含实际 token 数（HTTP 200、没有会话号）；`handshake` tool 同一错误；`/read/handshake` 503 |
+| 握手被拒 | initialize 处理器报的其他错误 | 原样的 JSON-RPC 错误、没有会话号：`-32603` 是这一刻做不了，HTTP 503；其他是确定的拒绝，HTTP 200（见 [MCP 会话边界](../m3/mcp-session-boundaries.md)「握手失败」） |
 | `outside_allowlist` / `unsafe_path` | 越界读取 | tool 错误，已审计 |
 | `rule_not_whitelisted` | 读能力集规则名单外的规则文件或规则母本（§10） | 与白名单外（`read_note`）或不存在（`policy_read`）同一对外错误，已审计 |
 | `audit_unavailable` | 账本不可用 | 降级握手 / tool 拒绝 |
@@ -169,7 +170,7 @@
 ## 8. 契约测试清单
 
 - 对象安全与依赖方向：supply 不依赖 axum/rmcp；agent-server 不依赖 FsVaultBroker、ControlDb、auth。
-- 预算二元：构造超预算 INDEX 夹具 → initialize 失败且账本有 `handshake.budget_exceeded`；正常夹具 → instructions ≤8000 且六项齐全。
+- 预算二元：构造超预算夹具 → initialize 失败（`-32010`，token 数与账本一致）且账本有 `handshake.budget_exceeded`；正常夹具 → instructions ≤8000 且六项齐全。
 - 可见段（`crates/agent-server/tests/signpost_visible_contract.rs`，白名单照生产单元模板的 `--allow`、工具说明用真实 `TOOLS`）：
   生产规模下线内有除项目清单以外的全部内容且不触发裁剪；长待办、半数 emoji 的待办、四条上限都到线的容量提醒、同步失败的新鲜度下仍在线内，且项目清单不受影响；
   白名单涨到能力段自己放不下时硬约束与续读入口仍整节在线内。4096 在测试里写死，不引产品常量。握手时的黑板行放得下由 `server/board.rs` 的用例核；
@@ -186,6 +187,9 @@
   证明收紧挂在入口而不是挂在某条命令上；Linux 上另起一个真实 `serve`，由父进程从
   `/proc/<pid>/` 回读锁定页数、核心转储限额与环境块可读性。契约见
   [秘密驻留面](../m2/secret-residency.md)。
+- 握手失败（T-265／vault BUG-062，走真实 HTTP）：父实例的各种拒绝、超预算、备份冻结、策略库读不到、供给名额满各拿到处理器自己的错误，
+  没有会话号、不留会话、唯一的名额收得回来，接着握手能成功：`mcp_cases/refused.rs`、`policy_cases/refused.rs`、`mcp_transport_private/refused.rs`。
+  凭据途中被吊销、身份库读不出来、会话先被关掉的只拿到固定正文的 503；rmcp 的 500 和里面的会话号不外传：`mcp_transport_private/{refused,dispatch}.rs`。
 - 停服（真实二进制，`crates/agent-server/tests/shutdown_contract.rs`，T-184／vault BUG-033）：没有会话、
   开着 GET SSE 流、工具调用卡在半路（假黑板扣住）三种情形各发一次 SIGTERM，进程 5 秒内以退出码 0 退出、
   流正常结束，卡在半路的那次结果完整送到客户端，期间新连接拿不到新会话。关停后两个外壳回 503、

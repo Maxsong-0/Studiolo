@@ -5,14 +5,35 @@ use super::{
     catalog::{HTTP_TOOLS, TOOLS},
     grant::Grant,
 };
-use rmcp::ErrorData as McpError;
+use rmcp::{ErrorData as McpError, model::ErrorCode};
 use studiolo_supply::{
     HARD_BUDGET_TOKENS,
     audit::{self, Actor},
     signpost::{self, PolicyRule, PolicySignpost, Principal, SignpostInput},
 };
 
+/// 路牌超硬预算。重试没有用，所以不用 `INTERNAL_ERROR`（握手时那是「稍后重试」的 503，BUG-062）；
+/// 取 JSON-RPC 留给实现自定的段里 MCP 没用到的一个。
+const BUDGET_EXCEEDED: ErrorCode = ErrorCode(-32010);
+
 impl AgentSession {
+    /// 先审计再拒绝；原因里是实际量到的 token 数。
+    fn budget_exceeded(&self, actor: Actor<'_>, tokens: usize) -> McpError {
+        let Ok(event) = audit::handshake_budget_exceeded(actor, tokens, HARD_BUDGET_TOKENS) else {
+            return McpError::internal_error("审计事件构造失败", None);
+        };
+        match self.state.audit(event) {
+            Ok(_) => McpError::new(
+                BUDGET_EXCEEDED,
+                format!(
+                    "路牌 {tokens} token 超过硬预算 {HARD_BUDGET_TOKENS}，握手失败（二元验收）"
+                ),
+                None,
+            ),
+            Err(outage) => degraded(&outage),
+        }
+    }
+
     fn policy_signpost(&self, grant: &Grant) -> Result<Option<PolicySignpost>, McpError> {
         let (Some(policy), Some(store)) = (&grant.policy, &self.state.policy) else {
             return Ok(None);
@@ -99,19 +120,7 @@ impl AgentSession {
             Ok(signpost) => {
                 let signpost = signpost.with_board(&self.board_signpost(grant).await?);
                 if signpost.tokens > HARD_BUDGET_TOKENS {
-                    let event = audit::handshake_budget_exceeded(
-                        actor,
-                        signpost.tokens,
-                        HARD_BUDGET_TOKENS,
-                    )
-                    .map_err(|_| McpError::internal_error("审计事件构造失败", None))?;
-                    self.state
-                        .audit(event)
-                        .map_err(|outage| degraded(&outage))?;
-                    return Err(McpError::internal_error(
-                        format!("路牌超过 {HARD_BUDGET_TOKENS} token 硬预算，拒绝供给"),
-                        None,
-                    ));
+                    return Err(self.budget_exceeded(actor, signpost.tokens));
                 }
                 let event = audit::handshake_served(
                     actor,
@@ -125,21 +134,7 @@ impl AgentSession {
                     .map_err(|outage| degraded(&outage))?;
                 Ok(signpost.text)
             }
-            Err(exceeded) => {
-                let event =
-                    audit::handshake_budget_exceeded(actor, exceeded.tokens, exceeded.limit)
-                        .map_err(|_| McpError::internal_error("审计事件构造失败", None))?;
-                self.state
-                    .audit(event)
-                    .map_err(|outage| degraded(&outage))?;
-                Err(McpError::internal_error(
-                    format!(
-                        "路牌 {} token 超过硬预算 {}，握手失败（二元验收）",
-                        exceeded.tokens, HARD_BUDGET_TOKENS
-                    ),
-                    None,
-                ))
-            }
+            Err(exceeded) => Err(self.budget_exceeded(actor, exceeded.tokens)),
         }
     }
 }

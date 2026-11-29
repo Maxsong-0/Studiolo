@@ -1,9 +1,11 @@
 //! M4 接入方侧契约（真实 loopback JSON-RPC）：无能力集零权限、供给视图＝部署上限∩能力集、
 //! 路牌第 3／5 项改自策略平面、policy_read 进读取审计、propose_desired 永不生效、
-//! 三级吊销即刻生效与恢复方向、handshake.served 记 effective 哈希、HTTP 外壳同一授权。
+//! 三级吊销即刻生效与恢复方向、handshake.served 记 effective 哈希、HTTP 外壳同一授权、子实例握手失败时的应答。
 
 #[path = "policy_cases/connector.rs"]
 mod connector;
+#[path = "policy_cases/refused.rs"]
+mod refused;
 
 use std::{fs, net::SocketAddr, os::unix::fs::PermissionsExt, path::Path, time::Duration};
 
@@ -470,21 +472,12 @@ async fn registered_child_metadata_and_ancestor_revocation_are_enforced_in_mcp()
     assert!(denied.get("error").is_some(), "{denied}");
     let forbidden = f.initialize_with_parent(Some(&parent_id)).await;
     assert!(forbidden.is_err() || forbidden.is_ok_and(|(_, text)| text.starts_with("策略拒绝：")));
-    // 父实例不存在、已吊销的都没登记成，也就没有登记审计（应答长什么样由传输层定，这里只看账本）。
-    f.request(
-        None,
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-            "protocolVersion": "2025-11-25", "capabilities": {},
-            "clientInfo": {"name": "contract", "version": "0"},
-            "_meta": {"studiolo.parent_instance": "01T264MISSINGPARENT000000"}
-        }}),
-    )
-    .send()
-    .await
-    .unwrap()
-    .text()
-    .await
-    .unwrap();
+    // 父实例不存在、已吊销的都没登记成，也就没有登记审计。
+    let missing = f
+        .initialize_with_parent(Some("01T264MISSINGPARENT000000"))
+        .await
+        .unwrap_err();
+    assert_eq!(missing["error"]["message"], "父实例无效", "{missing}");
     assert_eq!(registered(), expected);
 }
 

@@ -73,6 +73,7 @@ async fn run(
             request = requests.recv(), if pending.is_none() => {
                 let Some(request) = request else { break; };
                 let initialize = binding.is_initialize_response(&request.message);
+                if initialize { binding.note_refusal(&request.message); }
                 let sending = inner.send(request.message);
                 pending = Some(Pending { initialize, sending: Box::pin(async move {
                     (request.result, sending.await)
