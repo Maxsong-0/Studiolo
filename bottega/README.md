@@ -2,9 +2,9 @@
 
 Max 自用的 macOS 原生 App：在本机聊天、管 Agent。Swift 6 + SwiftUI + Liquid Glass，Apple silicon、macOS 26 起。设计在 Studiolo 的 vault `项目/Studiolo-Docs/01-框架/Bottega/`（入口 `Bottega-入口.md`）。
 
-**现在的状态**：代码是从 Tillerwright 原样搬来、只改了名（Studiolo T-225，2026-11-22，来源是冻结的本地仓库 `~/All-Project/1-Max_Workflow` 的 main `cd4cb8b`，历史留在那里）。
+**来历**：代码从 Tillerwright 原样搬来、只改了名（Studiolo T-225，2026-11-22，来源是冻结的本地仓库 `~/All-Project/1-Max_Workflow` 的 main `cd4cb8b`，历史留在那里）。
 
-**P1（T-240）**：打开 App 默认是新界面，只当 LMAS 的窗口，经 `ui.sock` 直连本机的 LMAS，自己不起任何 CLI（协议在 LMAS 仓库 `docs/bottega-protocol.md`，版本 1）。Tillerwright 那套（自己起各家 CLI、Crew）还在，用启动参数 `-classic` 打开，两套互不引用；旧的那套整层去掉另开任务（vault Bottega-6 第 4 节）。下面「数据」里的项目脚本、「键位与外观」说的是 `-classic` 那套。
+**P1（T-240 起）**：只当 LMAS 的窗口，经 `ui.sock` 直连本机的 LMAS，自己不起任何 Agent 的 CLI（协议在 LMAS 仓库 `docs/bottega-protocol.md`，版本 1）。Tillerwright 那套界面（自己起各家 CLI、Crew，原来用启动参数 `-classic` 打开）2026-11-29 整层删掉了（T-266）；要看去 git 历史，删之前的最后一版是 `d01e5a9`。
 
 ## 出处
 
@@ -12,7 +12,7 @@ Bottega 是 [Droppy Code](https://getdroppycode.app) 1.6.0 的修改版（经 Ti
 
 这是一个**修改版**，不是 Droppy Code，也不由 Droppy 或 Jordy Spruit 发布、背书。只自用、不分发、不给别人经网络用（vault Bottega-6 第 4 节）。
 
-照 [LICENSE](LICENSE) 第 7(a) 条，署名放在这几处：About 页和 App 的版权字段、本 README、每个源文件的第一行（或 shebang 下一行）。第三方声明 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和商标政策 [TRADEMARK.md](TRADEMARK.md) 取自 Droppy Code 1.6.0 原样（Tillerwright 曾按它的 ADR-003 删掉，搬进 Studiolo 时补回），和 LICENSE 一起打进 App、在 Settings › About › Licenses 里看得到。新加的源文件也照第一行的写法带上署名。[CHANGELOG.md](CHANGELOG.md) 是上游 Droppy Code 的。
+照 [LICENSE](LICENSE) 第 7(a) 条，署名放在这几处：App 的版权字段（Bottega › About Bottega 面板里显示）、本 README、每个源文件的第一行（或 shebang 下一行）。第三方声明 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和商标政策 [TRADEMARK.md](TRADEMARK.md) 取自 Droppy Code 1.6.0 原样（Tillerwright 曾按它的 ADR-003 删掉，搬进 Studiolo 时补回），和 LICENSE 一起打进 App（`Contents/Resources`）。新加的源文件也照第一行的写法带上署名。[CHANGELOG.md](CHANGELOG.md) 是上游 Droppy Code 的。
 
 ## 编译、测试、运行
 
@@ -59,53 +59,35 @@ scripts/bottega-local run
 
 Debug 与 Release、以及本机若装有上游 Droppy Code，三者的数据完全分开：
 
-| build | Application Support | 家目录 | bundle id |
-|---|---|---|---|
-| Bottega Dev | `Bottega Dev/` | `~/.bottega-dev/` | `me.studiolo.bottega.dev` |
-| Bottega | `Bottega/` | `~/.bottega/` | `me.studiolo.bottega` |
-| 上游 Droppy Code | `Droppy Code/` | `~/.droppy-code/` | `iordv.droppycode` |
+| build | Application Support | bundle id |
+|---|---|---|
+| Bottega Dev | `Bottega Dev/` | `me.studiolo.bottega.dev` |
+| Bottega | `Bottega/` | `me.studiolo.bottega` |
+| 上游 Droppy Code | `Droppy Code/` | `iordv.droppycode` |
 
-想把上游的项目与线程带过来：`scripts/import_from_upstream.sh`（默认 dry run，`--apply` 才动手，不导 Keychain）。
+现在只用 Application Support 下的 `lmas/`（见「连 LMAS」）。旧界面留下的（同一个目录里的 `threads/`、`attachments/`、`mcp/`、`theme/`，`~/.bottega-dev/`、`~/.bottega/`，钥匙串里各家账号的条目）不读也不删。
 
-每个项目根目录可放 `bottega.json` 定义项目脚本；上游留下的 `droppy-code.json` 也认。全局脚本（每个项目的每个线程都能跑）放在 Application Support 下的 `Bottega/bottega.json`（Dev 版在 `Bottega Dev/`），格式相同，也可从 ▶ 菜单或顶层菜单 Workflow 打开编辑器改：
+## 终端和项目脚本
+
+- 有工作树的线（任务卡的线、你发起的直连线）各有终端：标题栏的终端按钮或 ⌘J，开在那条线的工作树里、以你的身份跑、不经 LMAS（vault Bottega-6 D7，做法在 Bottega-5 第 7 节）。
+- 脚本写在工作树根上的 `bottega.json`（没有就认 `droppy-code.json`）。Agent 写得到这个文件，所以每条命令都要你看完全文、亲手点 Run 才跑；同一工作树同一条命令，App 开着的时候不再问：
 
 ```json
-{ "scripts": [ { "name": "Build", "command": "scripts/quick_run.sh", "icon": "hammer.fill", "runOnWorktreeCreate": false } ] }
+{ "scripts": [ { "name": "Build", "command": "scripts/quick_run.sh", "icon": "hammer.fill" } ] }
 ```
 
-- 两份文件改了即生效：切到线程、回到 app、打开 ▶ 菜单、运行脚本前按修改时间重读。项目文件里列的脚本以文件为准，在项目脚本编辑器里只读；全局脚本编辑器保存时直接写回全局文件。
-- `icon` 写任意 SF Symbol 名（旧的 test / lint / configure / build / debug 仍认），本机没有的名字回退 ▶。
-- Workflow 菜单列出全局脚本与项目脚本，前九个依次是 ⌥⌘1–9；全局脚本排在前面，所以同一个全局脚本在每个项目里键位不变。
-- 同一脚本再次运行会在它上次的终端 tab 里重新开始，不再每次新开 tab。
-- 脚本里 `$BOTTEGA_PROJECT_ROOT`（兼容 `$DROPPY_CODE_PROJECT_ROOT`）是线程的工作目录：worktree，或项目根。
-
-## 键位与外观
-
-- chat 框：Return 换行，⌘Return 发送（回合运行中＝打断并发送；框空时＝批准顶部的请求），⇧⌘Return 排到当前回合之后。Esc 只收面板，不再停回合；停回合用 ⌘.，或 Thread › Stop and take back。⌘Return 是固定键，不能录给别的命令。
-- 其余快捷键在 Settings › Shortcuts 改。新增：⌥⌘.（停止本聊天全部 hand）、⌥⌘←（折叠全部轮次）、⌥⌘T（显示/隐藏思考）、⇧⌘F（搜索线程）、⌃⌘T / ⌃⌘L（下一个主题 / 深浅切换）。
-- `/sop`、`/sop-close` 把并发 SOP 的开工 / 收尾清单发给 lead，命令面板和 Workflow › Prompts 里也有。
-- 内置主题只有 Bottega、System、Light、Dark 四套。自定义主题写在 Application Support 下的 `theme/theme.json`，Settings › General 的 Theme file 行可一键生成模板；保存即生效，写错的键会在设置页报出路径。颜色可写 `#RRGGBB`、`#RGB` 或带透明度的 `#RRGGBBAA`，`glass` 块调各玻璃表面的强度。
-- Settings › General 的 Text size 缩放整个窗口（70%–160%），正文字体、代码字体和终端字号可以分别设。
+- `icon` 写任意 SF Symbol 名，旧的 test / lint / configure / build / debug 也认。
+- 同一脚本再次运行会在它上次的终端标签里重新开始。
+- 脚本里 `$BOTTEGA_PROJECT_ROOT`（兼容 `$DROPPY_CODE_PROJECT_ROOT`）是那条线的工作树。
 
 ## 代码分层
-
-新界面：
 
 | 目录 | 内容 |
 |---|---|
 | `BottegaKit/Sources/BottegaKit` | 纯逻辑，不碰窗口和网络：线上类型、签名原文和验签、事件归约、发件箱、草稿发给谁、不可信文字的处理。P3 的 iPhone App 共用 |
 | `BottegaKit/Sources/BottegaLink` | 连接：unix socket、握手、登记、跟事件、断线重连、发意图、Secure Enclave 的钥匙 |
-| `Bottega/App/Workshop` | 界面：`Model` 是页面状态和唯一的发送口，`Views` 是各页 |
+| `Shared` | App 和 `BottegaTests` 都编进去的纯代码：外观、尺寸、终端的环境和规矩 |
+| `Bottega/Core/Support` | App 自己的几样底子：`AppInfo`（叫什么、东西放哪）、`Shell`（起进程、读登录 shell 的环境）、`HangWatchdog`（主线程卡住时留下现场） |
+| `Bottega/App/Workshop` | 界面：`Model` 是页面状态和唯一的发送口，`Views` 是各页，`Vetro` 是玻璃外观的控件和面板，`Terminal` 是终端 |
 
-依赖只有一个方向：`BottegaKit` ← `BottegaLink` ← `Workshop`。`Workshop` 不引用下面那四层（只用 `Core/Support` 的 `AppInfo` 和 `HangWatchdog`）。
-
-旧界面（`-classic`）：四层单向依赖，Core 不依赖任何上层，Services 与 UI 只依赖 Core，App 依赖全部：
-
-| 目录 | 内容 |
-|---|---|
-| `Bottega/Core` | 模型与纯支持：项目与线程、时间线、provider 种类、Crew、快捷键、进程 I/O、JSON-RPC |
-| `Bottega/Services` | Git、worktree、diff 解析、落盘 store、各 provider 适配器（统一事件模型）、MCP |
-| `Bottega/UI` | 窗口 chrome、通用控件、Markdown 渲染、主题、音效 |
-| `Bottega/App` | 入口、命令与设置、项目库、每线程 runtime、窗口、全部功能视图 |
-
-新代码放依赖得起的最低层。
+依赖只有一个方向：`BottegaKit` ← `BottegaLink` ← `Workshop`；`Shared`、`Core/Support` 不引用 `Workshop`。新代码放依赖得起的最低层，能做成纯逻辑的放 `BottegaKit` 或 `Shared` 并写测试。
