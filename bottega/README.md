@@ -73,7 +73,7 @@ Debug 与 Release、以及本机若装有上游 Droppy Code，三者的数据完
 - 脚本写在工作树根上的 `bottega.json`（没有就认 `droppy-code.json`）。Agent 写得到这个文件，所以每条命令都要你看完全文、亲手点 Run 才跑；同一工作树同一条命令，App 开着的时候不再问：
 
 ```json
-{ "scripts": [ { "name": "Build", "command": "scripts/quick_run.sh", "icon": "hammer.fill" } ] }
+{ "scripts": [ { "name": "Test", "command": "npm test", "icon": "checkmark.seal" } ] }
 ```
 
 - `icon` 写任意 SF Symbol 名，旧的 test / lint / configure / build / debug 也认。

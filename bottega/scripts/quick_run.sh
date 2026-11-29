@@ -79,8 +79,8 @@ OLD_PID="$(running | head -n 1)"
 if [ -n "$OLD_PID" ]; then
   echo "quitting pid $OLD_PID"
   osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
-  # A polite quit first, then TERM, then KILL. The app holds a quit while a Crew merge
-  # is going out, so do not run this mid-merge: the escalation would cut it short.
+  # A polite quit first, then TERM, then KILL. The app asks before it quits while a command
+  # runs in one of its terminals; left unanswered, the escalation ends that command too.
   for i in $(seq 1 60); do
     [ -z "$(running)" ] && break
     if [ "$i" -eq 30 ]; then echo "still running after 30s, sending TERM"; kill -TERM "$OLD_PID" 2>/dev/null || true; fi
