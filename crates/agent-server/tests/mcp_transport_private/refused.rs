@@ -276,3 +276,39 @@ async fn the_gate_answers_a_refusal_with_its_reason_and_everything_else_with_a_b
         assert_eq!(got.2, reasons);
     }
 }
+
+#[tokio::test]
+async fn the_sdks_own_verdict_on_a_bad_request_still_reaches_the_client() {
+    // 4xx 是 rmcp 对请求本身的判断（这里是 Accept 不全），不能跟着它的内部错误一起变成 503。
+    let (f, manager) = bounded(Limits {
+        total: 1,
+        ..Limits::default()
+    })
+    .await;
+    let half_accepting = |session: Option<&str>, body: Value| {
+        let mut request = f
+            .client
+            .post(&f.base)
+            .bearer_auth(&f.token)
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/json")
+            .header("MCP-Protocol-Version", "2025-11-25")
+            .body(body.to_string());
+        if let Some(session) = session {
+            request = request.header("Mcp-Session-Id", session);
+        }
+        request.send()
+    };
+    let refused = half_accepting(None, initialization()).await.unwrap();
+    assert_eq!(refused.status(), 406);
+    assert!(!refused.text().await.unwrap().is_empty());
+    empty(&manager).await;
+    let (session, _) = f.initialize(&f.token).await;
+    let list = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}});
+    let refused = half_accepting(Some(&session), list).await.unwrap();
+    assert_eq!(refused.status(), 406);
+    assert!(manager.pool.find(&session).is_some(), "请求写错不该丢会话");
+    assert!(!is_error(
+        &f.call(&f.token, &session, 3, "handshake", json!({})).await
+    ));
+}
