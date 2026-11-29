@@ -21,6 +21,7 @@ struct WorkshopApp: App {
             WorkshopView()
                 .environment(model)
                 .environment(look)
+                .onAppear { delegate.terminals = model.terminals }
                 .task { await model.run() }
         }
         // The photo runs to the window's edges. The toolbar is empty and clear: it is only there so the window's
@@ -36,8 +37,22 @@ struct WorkshopApp: App {
     }
 }
 
+@MainActor
 final class WorkshopDelegate: NSObject, NSApplicationDelegate {
+    /// The lines' terminals, once the window is up (`WorkshopApp`).
+    var terminals: LineTerminals?
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// Quitting ends every terminal (T-252); with a command running in one, it asks first.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let terminals, let question = TerminalRules.quitQuestion(busy: terminals.busy()) else { return .terminateNow }
+        return TerminalAsk.confirm(question, doing: "Quit") ? .terminateNow : .terminateCancel
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        terminals?.endAll()
+    }
 }
 
 struct WorkshopCommands: Commands {
@@ -55,6 +70,10 @@ struct WorkshopCommands: Commands {
                 .keyboardShortcut("s", modifiers: [.control, .command])
             Button(model.showsInspector ? "Hide Panel" : "Show Panel") { model.showsInspector.toggle() }
                 .keyboardShortcut("0", modifiers: [.option, .command])
+            // The key the terminal had in Droppy Code.
+            Button(model.terminalDrawer != nil ? "Hide Terminal" : "Show Terminal") { model.toggleTerminal() }
+                .keyboardShortcut("j", modifiers: .command)
+                .disabled(!model.canToggleTerminal)
         }
         CommandMenu("Go") {
             Button("Search…") { model.showsPalette.toggle() }

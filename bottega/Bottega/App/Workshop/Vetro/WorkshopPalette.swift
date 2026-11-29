@@ -249,6 +249,18 @@ struct WorkshopPalette: View {
                     glyph: .symbol(archive ? "archivebox" : "tray.and.arrow.up")
                 ) { model.setArchived(id, archive) })
         }
+        if let id = model.page.line, model.canToggleTerminal {
+            let isShown = model.terminals.isShown(id)
+            rows.append(
+                Row(
+                    id: "terminal:\(isShown)", title: isShown ? "Hide the terminal" : "Show the terminal",
+                    glyph: .symbol("apple.terminal"), key: "⌘J"
+                ) { model.toggleTerminal() })
+            // Only where the line works now; its terminals still running elsewhere stay reachable by the row above.
+            if model.terminalPlace(of: id) != nil {
+                rows.append(Row(id: "terminal:new", title: "New terminal", glyph: .symbol("plus.rectangle")) { model.newTerminal(in: id) })
+            }
+        }
         if let turn = model.turnToStop, model.isLive {
             rows.append(Row(id: "stop:\(turn.id)", title: "Stop this turn", glyph: .symbol("stop.circle"), key: "⌘.") { model.stop(turn) })
         }

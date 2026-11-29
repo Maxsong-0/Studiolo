@@ -28,7 +28,7 @@ struct WorkshopView: View {
                     }
                     .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
                 }
-                MainPane(panel: drawn.panel, window: window)
+                MainPane(panel: drawn.panel, window: window, height: Double(proxy.size.height) - 2 * WindowMeasures.margin)
             }
             .animation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.36), value: model.showsSidebar)
             .padding(WindowMeasures.margin)
@@ -59,7 +59,8 @@ struct WorkshopView: View {
     }
 }
 
-/// The main pane: the page's title and tools along the top, the page, and the inspector on the right.
+/// The main pane: the page's title and tools along the top, the page, the inspector on the right, and the line's
+/// terminal across the bottom.
 struct MainPane: View {
     @Environment(WorkshopModel.self) private var model
     @Environment(Look.self) private var look
@@ -67,6 +68,8 @@ struct MainPane: View {
     /// How wide the panel is drawn; nil when it is put away.
     let panel: Double?
     let window: Double
+    /// The pane's own height, which the terminal's drawer leaves the page room in.
+    let height: Double
 
     var body: some View {
         VStack(spacing: 0) {
@@ -88,7 +91,13 @@ struct MainPane: View {
                 }
             }
             .animation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.36), value: model.showsInspector)
+            if let drawer = model.terminalDrawer {
+                TerminalDrawer(line: drawer.line, place: drawer.place, why: drawer.why, pane: height)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
         }
+        // Going between two lines whose drawers are both up, or both down, moves nothing.
+        .animation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.36), value: model.terminalDrawer != nil)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .vetroPane(cornerRadius: 20)
         // Over the main pane only, as in the canvas: the sidebar stays as it is.
@@ -127,7 +136,7 @@ private struct PageHeader: View {
             tools
         }
         .padding(.horizontal, 14)
-        .frame(height: 52)
+        .frame(height: WindowMeasures.pageHeader)
         .navigationTitle(PageView.title(model))
     }
 
@@ -171,10 +180,40 @@ private struct PageHeader: View {
             .buttonStyle(.plain)
             .help(model.showsInspector ? "Hide the panel" : "Show the panel")
             .accessibilityLabel(model.showsInspector ? "Hide the panel" : "Show the panel")
+            if let id = model.page.line,
+               let button = TerminalRules.button(
+                   model.terminalAvailability(of: id), hasTabs: !model.terminals.tabs(of: id).isEmpty,
+                   isShown: model.terminals.isShown(id))
+            {
+                TerminalButton(line: id, button: button)
+            }
         }
         .padding(3)
         .glassBehind(.clear.tint(look.surface), in: .capsule)
         .vetroEdge(in: Capsule())
+    }
+}
+
+/// Puts the line's terminal up or away (⌘J). Greyed, with the reason in its help, when the line has a worktree but
+/// its terminal cannot open and none still runs (`TerminalRules.button`).
+private struct TerminalButton: View {
+    @Environment(WorkshopModel.self) private var model
+    let line: String
+    let button: TerminalRules.Button
+
+    var body: some View {
+        let isShown = model.terminals.isShown(line)
+        Button { model.toggleTerminal() } label: {
+            Image(systemName: "apple.terminal")
+                .font(.system(size: 13))
+                .frame(width: 28, height: 28)
+                .vetroPicked(isShown && button.isEnabled, in: Circle())
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .dimmed(button.isEnabled ? nil : button.help, help: button.help)
+        // Read out as what it is when it does nothing, not as a button that would (review F6).
+        .accessibilityLabel(button.isEnabled ? (isShown ? "Hide terminal" : "Show terminal") : "Terminal unavailable")
     }
 }
 

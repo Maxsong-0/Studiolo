@@ -94,6 +94,8 @@ targets:
       - path: Shared
     dependencies:
       - target: Bottega
+      # The terminal's guard (Shared/TerminalGuard.swift) is tested on SwiftTerm's own parsing.
+      - package: SwiftTerm
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.studiolo.bottega.tests
