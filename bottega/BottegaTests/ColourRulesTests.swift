@@ -83,12 +83,11 @@ struct ColourRulesTests {
         #expect(Self.offences(in: "").isEmpty)
     }
 
-    /// The Workshop's own views and what they share with the tests. The app Bottega grew out of (`App/Views`,
-    /// opened with `-classic`) is not held to this.
+    /// The whole app, and what it shares with the tests.
     @Test func noViewNamesASystemColour() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         var found: [String] = []
-        for (folder, atLeast) in [("Bottega/App/Workshop", 30), ("Shared", 5)] {
+        for (folder, atLeast) in [("Bottega", 40), ("Shared", 10)] {
             var seen = 0
             let files = FileManager.default.enumerator(at: root.appendingPathComponent(folder), includingPropertiesForKeys: nil)
             while let file = files?.nextObject() as? URL {

@@ -15,9 +15,4 @@ enum StorageNames {
     static func storage(isDevelopment: Bool) -> String {
         isDevelopment ? "Bottega Dev" : "Bottega"
     }
-
-    /// The state directory in the home folder.
-    static func stateDirectory(isDevelopment: Bool) -> String {
-        isDevelopment ? ".bottega-dev" : ".bottega"
-    }
 }

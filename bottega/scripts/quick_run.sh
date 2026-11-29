@@ -14,10 +14,9 @@
 #
 # A Debug build is "Bottega Dev" (bundle id me.studiolo.bottega.dev). It
 # runs beside BOTH the upstream Droppy Code installed from getdroppycode.app and
-# this build's own Release, each with its own library, settings, Keychain items
-# and worktrees: storage is keyed on AppInfo.storageName ("Bottega Dev" for Debug,
-# "Bottega" for Release) and AppInfo.stateDirectoryName (~/.bottega-dev for Debug),
-# never on the display name.
+# this build's own Release, each with its own settings, files and Keychain items:
+# storage is keyed on AppInfo.storageName ("Bottega Dev" for Debug, "Bottega" for
+# Release), never on the display name.
 #
 # testbox builds under build.noindex (never ~/Library/Developer/Xcode/DerivedData), because
 # the ".noindex" suffix keeps Spotlight and Launchpad from listing the build folder

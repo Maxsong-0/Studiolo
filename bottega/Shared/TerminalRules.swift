@@ -151,7 +151,7 @@ enum TerminalRules {
 
     // MARK: When they end, and what is asked first
 
-    /// Running a command: the shell is there and something else has the terminal (`TerminalSession`
+    /// Running a command: the shell is there and something else has the terminal (`LineTerminal`
     /// `foregroundJobIsTheShell`). At its prompt, ending it loses nothing.
     static func isBusy(isRunning: Bool, foregroundIsTheShell: @autoclosure () -> Bool) -> Bool {
         isRunning && !foregroundIsTheShell()

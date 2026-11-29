@@ -514,7 +514,6 @@
 				PRODUCT_MODULE_NAME = Bottega;
 				PRODUCT_NAME = "Bottega Dev";
 				SDKROOT = macosx;
-				SWIFT_OBJC_BRIDGING_HEADER = "Bottega/App/Window/Bottega-Bridging-Header.h";
 			};
 			name = Debug;
 		};
@@ -539,7 +538,6 @@
 				PRODUCT_MODULE_NAME = Bottega;
 				PRODUCT_NAME = Bottega;
 				SDKROOT = macosx;
-				SWIFT_OBJC_BRIDGING_HEADER = "Bottega/App/Window/Bottega-Bridging-Header.h";
 			};
 			name = Release;
 		};

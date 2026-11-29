@@ -30,8 +30,7 @@ targets:
       # Pure, dependency-free code the tests compile in too (StorageNames); kept out of the synced
       # folder because XcodeGen cannot hand one file of a synced folder to a second target.
       - path: Shared
-      # The license and Droppy's notices travel with every copy of the app (LICENSE section 7(a));
-      # About shows them under Licenses.
+      # The license and Droppy's notices travel with every copy of the app (LICENSE section 7(a)).
       - path: LICENSE
         buildPhase: resources
       - path: THIRD_PARTY_NOTICES.md
@@ -62,7 +61,6 @@ targets:
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "AI Quota Flow Signing"
         DEAD_CODE_STRIPPING: YES
-        SWIFT_OBJC_BRIDGING_HEADER: Bottega/App/Window/Bottega-Bridging-Header.h
       configs:
         Debug:
           PRODUCT_NAME: "Bottega Dev"
@@ -103,7 +101,7 @@ targets:
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
         # Not hosted: the tests read the built Bottega Dev.app (Info.plist, resources) without
-        # launching it, so they never touch the real Studiolo vault, Keychain or agent CLIs the
+        # launching it, so they never touch the real LMAS run directory or Keychain the
         # app reaches for at launch (ADR-043: tests touch no real run directories or keys). Left
         # unset, XcodeGen would host them in the app because the target depends on it.
         TEST_HOST: ""

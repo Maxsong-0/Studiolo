@@ -25,15 +25,15 @@ struct TestKeysStayOutTests {
     @Test func nothingTheAppIsBuiltFromNamesThem() throws {
         let project = try Data(contentsOf: Self.folder.appendingPathComponent("project.yml"))
         #expect(Self.names(in: project).isEmpty, "project.yml names the test keys")
-        var looked = 0
-        for part in ["Bottega", "Shared", "BottegaKit/Sources/BottegaKit", "BottegaKit/Sources/BottegaLink"] {
-            for file in try Self.files(under: Self.folder.appendingPathComponent(part)) where file.pathExtension == "swift" {
-                looked += 1
+        let parts = [("Bottega", 40), ("Shared", 10), ("BottegaKit/Sources/BottegaKit", 20), ("BottegaKit/Sources/BottegaLink", 4)]
+        for (part, atLeast) in parts {
+            let files = try Self.files(under: Self.folder.appendingPathComponent(part)).filter { $0.pathExtension == "swift" }
+            for file in files {
                 #expect(Self.names(in: try Data(contentsOf: file)).isEmpty, "\(part)/…/\(file.lastPathComponent) names the test keys")
             }
+            // None of them is an empty folder that passes for clean.
+            #expect(files.count >= atLeast, "only \(files.count) files were read in \(part)")
         }
-        // Not an empty folder that passes for clean.
-        #expect(looked > 100)
     }
 
     /// Nothing the built app is made of carries them.

@@ -308,6 +308,9 @@ struct LineTerminalHost: NSViewRepresentable {
     /// CLI) gets its Escape as ever.
     let onEscapeAtPrompt: () -> Void
 
+    /// Held with Escape, any of these makes it another key. Caps lock and the like do not.
+    private static let heldModifiers: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
+
     final class Coordinator {
         var keyMonitor: Any?
 
@@ -325,9 +328,9 @@ struct LineTerminalHost: NSViewRepresentable {
         let onEscapeAtPrompt = onEscapeAtPrompt
         context.coordinator.keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak view] event in
             guard let view, event.keyCode == 53,  // Escape
-                  event.modifierFlags.intersection(KeyChord.allowedModifiers).isEmpty,
+                  event.modifierFlags.intersection(Self.heldModifiers).isEmpty,
                   event.window?.firstResponder === view,
-                  TerminalSession.foregroundJobIsTheShell(view.process.shellPid)
+                  LineTerminal.foregroundJobIsTheShell(view.process.shellPid)
             else { return event }
             onEscapeAtPrompt()
             return nil
