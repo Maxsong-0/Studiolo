@@ -26,10 +26,10 @@ HASH = "0123456789ab"
 
 def signpost(hash_prefix=HASH, version=1):
     return ("# Studiolo 路牌（代次 1，2026-09-20）\n## 1 我是谁\n" + SESSION
-            + "\n## 2 项目状态\n" + PRIVATE + "\n## 3 能力\n"
+            + "\n## 5 硬约束\n无\n## 6 继续拉\npolicy_read\n## 3 能力\n"
             + f"读：项目/Studiolo（能力集 v{version} ∩ 部署上限）；写：黑板 只读、"
             + f"正文 仅经预览的 patch；策略：可提 desired（永不自动生效）；策略版本 {hash_prefix}\n"
-            + "## 4 待我做的事\n无\n## 5 硬约束\n无\n## 6 继续拉的入口\npolicy_read\n")
+            + "## 4 待我做的事\n无\n## 2 项目状态\n" + PRIVATE + "\n")
 
 
 def result(request_id, value):

@@ -96,9 +96,8 @@ impl AgentSession {
             signpost::derive(&input)
         };
         match derived {
-            Ok(mut signpost) => {
-                let board = self.board_signpost(grant).await?;
-                signpost.insert_board(&board);
+            Ok(signpost) => {
+                let signpost = signpost.with_board(&self.board_signpost(grant).await?);
                 if signpost.tokens > HARD_BUDGET_TOKENS {
                     let event = audit::handshake_budget_exceeded(
                         actor,

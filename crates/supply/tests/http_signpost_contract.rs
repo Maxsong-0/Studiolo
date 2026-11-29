@@ -56,7 +56,45 @@ fn trimming_keeps_http_routes_and_required_headers_inside_the_measured_budget() 
     }
     assert!(http.text.contains("HTTP 入口："));
     assert!(!http.text.contains("tools："));
-    assert_eq!(http.text.replacen("HTTP 入口：", "tools：", 1), mcp.text);
+    // 两个外壳只差两处：入口的叫法，和「被客户端截了怎么办」那半句（HTTP 的路牌不会被那样截）。
+    let as_mcp = http.text.replacen("HTTP 入口：", "tools：", 1).replacen(
+        "要紧的在前。",
+        "要紧的在前；末尾出现 [truncated] 说明被客户端截了，调 handshake 取全文。",
+        1,
+    );
+    assert_eq!(as_mcp, mcp.text);
+    assert!(!http.text.contains("[truncated]"));
+}
+
+/// 4096 只管 MCP 的 `instructions`：同样的内容，MCP 裁到线内，HTTP 不为它少给（T-263 独立复查）。
+#[test]
+fn the_client_window_only_trims_the_mcp_shell() {
+    let snapshot = Snapshot::default();
+    let principal = principal();
+    let description = "可裁剪说明：按需读取当前白名单项目。".repeat(250);
+    let tools = [("handshake", description.as_str())];
+    let input = SignpostInput {
+        snapshot: &snapshot,
+        allow: &[],
+        principal: &principal,
+        generation: 1,
+        generated_at: "2026-09-10T01:00:00Z",
+        freshness: None,
+        capacity: None,
+        tools: &tools,
+        policy: None,
+        rules_whitelist: None,
+    };
+    let mcp = signpost::derive(&input).unwrap();
+    assert_eq!(mcp.trim_level, 1);
+    assert!(!mcp.text.contains("可裁剪说明"));
+    let http = signpost::derive_http(&input).unwrap();
+    assert!(
+        http.text.encode_utf16().count() > 4096 && http.tokens <= TARGET_BUDGET_TOKENS,
+        "夹具要超过客户端上限、不超 token 目标"
+    );
+    assert_eq!(http.trim_level, 0);
+    assert!(http.text.contains(&description));
 }
 
 #[test]

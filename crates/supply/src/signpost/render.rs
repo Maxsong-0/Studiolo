@@ -6,8 +6,44 @@ use super::{
     ProjectStatus, STATUS_KEYS, SignpostInput,
     source::{RulesSummary, truncate},
 };
-use crate::budget::utf16_len;
+use crate::budget::{CLIENT_VISIBLE_UTF16, utf16_len};
 use std::fmt::Write as _;
+
+/// 外壳：续读入口怎么叫，全文会不会被客户端从尾部截。
+#[derive(Clone, Copy)]
+pub(super) enum Shell {
+    /// MCP：路牌在 `instructions` 里，受客户端上限管。
+    Mcp,
+    /// HTTP 文本口：路牌是响应正文，不受那个上限管，不为它少给内容。
+    Http,
+}
+
+impl Shell {
+    fn entry_label(self) -> &'static str {
+        match self {
+            Self::Mcp => "tools",
+            Self::Http => "HTTP 入口",
+        }
+    }
+
+    /// 第 1 节末尾那一行：写明排法；会被截的外壳再写明怎么补。
+    fn layout_hint(self) -> &'static str {
+        match self {
+            Self::Mcp => {
+                "看法：各节按 1、5、6、3、4、2 排，要紧的在前；末尾出现 [truncated] 说明被客户端截了，调 handshake 取全文。\n"
+            }
+            Self::Http => "看法：各节按 1、5、6、3、4、2 排，要紧的在前。\n",
+        }
+    }
+
+    /// 可见段上限；`None`＝不会被截。
+    pub(super) fn visible_utf16(self) -> Option<usize> {
+        match self {
+            Self::Mcp => Some(CLIENT_VISIBLE_UTF16),
+            Self::Http => None,
+        }
+    }
+}
 
 /// 两个独立的裁剪等级（0 = 不裁，3 = 最深）。
 #[derive(Clone, Copy)]
@@ -32,12 +68,12 @@ pub(super) fn render(
     projects: &[ProjectStatus],
     rules: &RulesSummary,
     trim: Trim,
-    entry_label: &str,
+    shell: Shell,
 ) -> Rendered {
     let mut out = String::new();
-    push_identity(&mut out, input);
+    push_identity(&mut out, input, shell);
     push_constraints(&mut out, rules, trim.front);
-    push_entries(&mut out, input, projects, rules, trim.front, entry_label);
+    push_entries(&mut out, input, projects, rules, trim.front, shell);
     push_capability(&mut out, input);
     out.push_str("## 4 待我做的事\n");
     let board_at = out.len();
@@ -53,7 +89,7 @@ pub(super) fn render(
 }
 
 /// 抬头、新鲜度与第 1 节；部署验收和客户端投影按固定行号认这几行，新内容只能接在「类型」行后面。
-fn push_identity(out: &mut String, input: &SignpostInput<'_>) {
+fn push_identity(out: &mut String, input: &SignpostInput<'_>, shell: Shell) {
     let _ = writeln!(
         out,
         "# Studiolo 路牌（代次 {}，{}）",
@@ -67,9 +103,7 @@ fn push_identity(out: &mut String, input: &SignpostInput<'_>) {
         "## 1 我是谁\n类型 {} · 实例 {} · 注册 {}",
         input.principal.agent_type, input.principal.instance_id, input.principal.registered_at
     );
-    out.push_str(
-        "看法：各节按 1、5、6、3、4、2 排，要紧的在前；末尾出现 [truncated] 说明被客户端截了，调 handshake 取全文。\n",
-    );
+    out.push_str(shell.layout_hint());
 }
 
 fn push_constraints(out: &mut String, rules: &RulesSummary, level: u8) {
@@ -108,12 +142,13 @@ fn push_entries(
     projects: &[ProjectStatus],
     rules: &RulesSummary,
     level: u8,
-    entry_label: &str,
+    shell: Shell,
 ) {
     out.push_str("## 6 继续拉\n");
     let _ = writeln!(
         out,
-        "{entry_label}：{}",
+        "{}：{}",
+        shell.entry_label(),
         input
             .tools
             .iter()
@@ -406,7 +441,7 @@ mod tests {
     /// 容量提醒和新鲜度一样不可裁剪：每个裁剪等级都在第 2 节开头（T-215 复查）。
     #[test]
     fn capacity_notice_opens_section_two_at_every_trim_level() {
-        use super::{RulesSummary, SignpostInput, Trim, render};
+        use super::{RulesSummary, Shell, SignpostInput, Trim, render};
         use crate::{Snapshot, signpost::Principal};
         let snapshot = Snapshot::default();
         let principal = Principal {
@@ -433,7 +468,8 @@ mod tests {
                 front: level,
                 projects: level,
             };
-            let text = render(&input, &projects, &RulesSummary::default(), trim, "tools").text;
+            let rules = RulesSummary::default();
+            let text = render(&input, &projects, &rules, trim, Shell::Mcp).text;
             assert!(
                 text.contains(&format!("## 2 项目状态\n{capacity}\n")),
                 "裁剪等级 {level}：\n{text}"
